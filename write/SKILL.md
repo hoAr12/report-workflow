@@ -198,7 +198,7 @@ RETURN_FILE: 04_回传/RETURN_撰写_{章ID}_v{N}.md
 - 不做数据搜集（那是②）、不做质量判定（那是④）。
 - 不管项目状态、不决定下一步、不写 `STATE.json`、不改 `PROJECT_STATE.md`（S-24：标准变更必须人工）。
 - 不评价分析角度好坏（属④），不改 `EXEC_STANDARD.md`。
-- 不修改 `real-estate-report-chain-repo/` 与 `openclaw-workspace/...` 下任何只读源。
+- 不修改 `{RULES_ROOT}` 下任何只读源（领域规则来源只读）。
 - 不编造 FACT 外数据；底稿不得出现与 FACT 矛盾的数值。
 - 最终输出只允许一行 `RETURN_FILE: {路径}`，不得携带正文、摘要或任何产物内容。
 
