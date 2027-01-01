@@ -29,6 +29,20 @@ report-workflow-skills-dist/
 
 ## 三、换机安装
 
+### 3.1 一句话安装（推荐：零终端、零预装）
+
+**前提：本仓库已设为 Public**（私有仓库无法匿名下载，见 §六）。
+
+新电脑上打开 WorkBuddy 新建窗口，发下面这一句即可。agent 会自动下载仓库、把六个目录装进用户级 skills 目录并自检——全程无需在系统终端敲命令，也无需预装 Python（WorkBuddy 自带 Python 环境）：
+
+```
+从 https://github.com/hoAr12/report-workflow 下载这个仓库，把里面的 brain、framework、collect、write、audit、_shared 六个目录复制到用户级 skills 目录（~/.workbuddy/skills/），然后运行 brain/scripts/check_skill_ready.py --skill-root ~/.workbuddy/skills 自检并报告结果。
+```
+
+自检输出「全部就绪」后，**新开一个窗口**发 `加载 report-brain，启动新项目。`。若 fork 了本仓库，把 URL 换成你自己的。
+
+### 3.2 手动安装（备选：需在系统终端操作）
+
 `git clone` 后的目录名等于 GitHub 仓库名，用变量承接，避免写死路径：
 
 ```bash
@@ -118,4 +132,4 @@ python "$dst\brain\scripts\check_skill_ready.py" --skill-root $dst
 - 本仓库只含 skill 文件与规则源；**不含** `cases/` 历史案例、`lessons/` 跨项目经验、`archive/` 归档索引与 `.workbuddy/memory/`。新机器上是「零经验」起点，经验文档随项目逐份生成。
 - 规则源 `_shared/` 为只读资产，附带原仓库 `LICENSE`；五个 skill 内对规则源的引用遵守「改副本不改源」纪律。
 - 五个编辑器是本地 HTTP 服务，仅在阶段收尾时由钩子调起，`STATE.tools.<键>` 记录运行态；不写完成凭证。
-- 建议先在另一台电脑验证跑通后再把 GitHub 仓库设为 Public。
+- 「一句话安装」（§三 3.1）依赖仓库 Public；私有仓库需先在目标机配置 git 凭据（PAT/SSH）再走 §三 3.2 手动安装。测试期建议保持 Public。
