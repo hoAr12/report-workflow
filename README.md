@@ -55,6 +55,23 @@ python3 ~/.workbuddy/skills/brain/scripts/check_skill_ready.py --skill-root ~/.w
    done
    ```
 
+**Windows 安装（PowerShell）**：前置装好 Python 3（勾选 Add python.exe to PATH）：
+
+```powershell
+$REPO = "你的仓库名"
+$DIST = "$env:USERPROFILE\$REPO"
+$dst = "$env:USERPROFILE\.workbuddy\skills"
+New-Item -ItemType Directory -Force -Path $dst | Out-Null
+foreach ($d in 'brain','framework','collect','write','audit','_shared') {
+  Copy-Item -Recurse -Force "$DIST\$d" "$dst\$d"
+}
+python "$dst\brain\scripts\check_skill_ready.py" --skill-root $dst
+```
+
+注意 `.workbuddy` 是隐藏目录，文件管理器需开启「显示隐藏的项目」；放好后新开会话生效。
+
+**跨平台（2027-01-02 起已适配）**：五个编辑器与统一调起器的端口探测用 `socket`、合规检查用 `sys.executable`、进程终止按 `os.name` 自动分派（Windows 走 `taskkill`、macOS/Linux 走 `os.kill`）。**同一份代码 macOS / Windows / Linux 通用，无需手动适配。**
+
 领域规则源路径 = `{RULES_ROOT}`，默认 `{SKILL_ROOT}/_shared/`，本仓库已内置，换机无需额外配置。
 若要把规则源放到别处，在首次加载时把实际路径写入 `STATE.json.rules_root`。
 

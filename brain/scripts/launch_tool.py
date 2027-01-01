@@ -28,6 +28,7 @@ import sys
 import json
 import time
 import signal
+import socket
 import hashlib
 import argparse
 import subprocess
@@ -253,41 +254,41 @@ def health_of_state(state, tool, fallback_port):
 # ---------------------------------------------------------------------------
 
 def scan_tool_pids(tool, case_id, port, span=12):
-    """lsof 扫默认端口段 → 逐个 GET /api/health → 仅当 tool+case 全匹配才认定本实例。"""
+    """跨平台：socket 连接探测默认端口段 → 逐个 GET /api/health →
+    仅当 tool+case 全匹配才认定本实例，取 health.pid（非 lsof，Windows 亦可用）。"""
     pids = []
-    try:
-        out = subprocess.run(["lsof", "-nP", "-iTCP:%d-%d" % (port, port + span),
-                              "-sTCP:LISTEN", "-Fpn"],
-                             capture_output=True, text=True, timeout=6).stdout
-    except (OSError, subprocess.SubprocessError):
-        return pids
-    cur_pid = None
-    targets = []
-    for line in out.splitlines():
-        if line.startswith("p"):
+    for pnum in range(port, port + span + 1):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(0.3)
+        try:
+            s.connect(("127.0.0.1", pnum))
+        except OSError:
+            continue
+        finally:
             try:
-                cur_pid = int(line[1:])
-            except ValueError:
-                cur_pid = None
-        elif line.startswith("n") and cur_pid is not None and ":" in line:
-            try:
-                pnum = int(line.rsplit(":", 1)[1])
-            except ValueError:
-                continue
-            if port <= pnum <= port + span and (pnum, cur_pid) not in targets:
-                targets.append((pnum, cur_pid))
-    for pnum, pid in targets:
+                s.close()
+            except OSError:
+                pass
         try:
             h = _get_json("http://127.0.0.1:%d/api/health" % pnum, timeout=2)
         except Exception:
             continue
+        pid = h.get("pid")
         if (h.get("tool") == tool and h.get("case") == case_id
-                and pid != os.getpid() and pid not in pids):
+                and isinstance(pid, int) and pid != os.getpid() and pid not in pids):
             pids.append(pid)
     return pids
 
 
 def _alive(pid):
+    """进程是否存活（跨平台）。Windows 用 tasklist 查询，Unix 用 os.kill(pid, 0)。"""
+    if os.name == "nt":
+        try:
+            out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid],
+                                 capture_output=True, text=True, timeout=6).stdout
+            return str(pid) in out
+        except Exception:
+            return False
     try:
         os.kill(pid, 0)
         return True
@@ -295,23 +296,39 @@ def _alive(pid):
         return False
 
 
-def terminate(pids):
-    for pid in pids:
+def _kill(pid):
+    """终止单个进程（跨平台）。Windows 用 taskkill /F /T，Unix 用 SIGTERM。"""
+    if os.name == "nt":
+        try:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
+                           capture_output=True, timeout=15)
+        except Exception:
+            pass
+    else:
         try:
             os.kill(pid, signal.SIGTERM)
         except OSError:
             pass
+
+
+def terminate(pids):
+    if not pids:
+        return
+    for pid in pids:
+        _kill(pid)
     deadline = time.time() + 3
     while time.time() < deadline:
         if not any(_alive(p) for p in pids):
             return
         time.sleep(0.1)
-    for pid in pids:
-        if _alive(pid):
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except OSError:
-                pass
+    # Unix 兜底 SIGKILL；Windows 的 taskkill /F 已是强制终止，无需再杀。
+    if os.name != "nt":
+        for pid in pids:
+            if _alive(pid):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
     time.sleep(0.2)
 
 

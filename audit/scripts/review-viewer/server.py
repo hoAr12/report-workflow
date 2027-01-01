@@ -680,6 +680,7 @@ class Handler(BaseHTTPRequestHandler):
             # tool 字段供统一 launcher 精确识别本工具实例，防串台误杀。
             self._send(200, {"tool": "review", "readonly": True,
                              "port": self.server.server_port,
+                             "pid": os.getpid(),
                              "case": CASE_ID, "injected": INJECTED,
                              "reviewVersion": REVIEW_VERSION})
             return

@@ -714,6 +714,7 @@ class Handler(BaseHTTPRequestHandler):
             # 统一 launcher 深自检用：tool/case/readonly/port 精确识别本实例，防串台误杀。
             self._send(200, {"tool": "draft", "readonly": False,
                              "port": self.server.server_port,
+                             "pid": os.getpid(),
                              "case": os.path.basename(os.path.normpath(CASE_ID)),
                              "files": len(list_draft_files())})
             return

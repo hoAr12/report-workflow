@@ -396,6 +396,7 @@ class Handler(BaseHTTPRequestHandler):
         if up.path == "/api/health":
             self._send(200, {"tool": "retro", "readonly": False,
                              "port": self.server.server_port,
+                             "pid": os.getpid(),
                              "case": CASE_ID, "caseDir": CASE_DIR,
                              "sourceFile": ISSUES_JSON, "selectionsFile": SELECTIONS_JSON,
                              "issuesExist": os.path.isfile(ISSUES_JSON),

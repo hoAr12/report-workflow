@@ -33,6 +33,7 @@ import json
 import shutil
 import subprocess
 import socket
+import sys
 import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -439,7 +440,7 @@ def run_compliance(name):
         ret = "/tmp/_ret_%s.md" % name
     try:
         p = subprocess.run(
-            ["/usr/bin/python3", COMPLIANCE, "--stage", "fact",
+            [sys.executable, COMPLIANCE, "--stage", "fact",
              "--file", fact, "--framework", FRAMEWORK,
              "--project-id", CASE_ID,
              "--framework-version", FRAMEWORK_VERSION, "--standard-version", "v1",
@@ -501,6 +502,7 @@ class Handler(BaseHTTPRequestHandler):
             # 统一 launcher 深自检用：tool/case/readonly/port 精确识别本实例，防串台误杀。
             self._send(200, {"tool": "fact", "readonly": False,
                              "port": self.server.server_port,
+                             "pid": os.getpid(),
                              "case": os.path.basename(os.path.normpath(CASE_ID)),
                              "files": sum(1 for c in ALL_CHAPTERS
                                           if os.path.exists(fact_path(c)))})
@@ -720,13 +722,19 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def _port_in_use(port):
-    """端口是否被占用（lsof 探测；lsof 不可用时保守视为占用）。"""
+    """端口是否被占用（socket bind 探测，跨平台；Windows 无 lsof）。"""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        out = subprocess.run(["lsof", "-ti:%d" % port],
-                             capture_output=True, text=True)
-        return bool(out.stdout.strip())
-    except Exception:  # noqa
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("127.0.0.1", port))
+        return False
+    except OSError:
         return True
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
 
 
 def pick_free_port():
@@ -754,20 +762,22 @@ def pick_free_port():
 
 def main():
     if _args.port is not None:
-        # 显式传 --port：保留原行为——清理本端口上的旧实例（仅针对自己的旧实例）
+        # 显式传 --port：保留原行为——清理本端口上的旧实例（仅针对自己的旧实例）。
+        # Windows 无 lsof/kill，跳过清理直接 bind（launcher 正常不传 --port）。
         port = _args.port
-        try:
-            out = subprocess.run(["lsof", "-ti:%d" % port],
-                                 capture_output=True, text=True)
-            for pid in out.stdout.strip().split():
-                subprocess.run(["kill", "-9", pid])
-            for _ in range(30):  # kill -9 异步，轮询等端口真正释放
-                if not _port_in_use(port):
-                    break
-                import time
-                time.sleep(0.1)
-        except Exception:  # noqa
-            pass
+        if os.name != "nt":
+            try:
+                out = subprocess.run(["lsof", "-ti:%d" % port],
+                                     capture_output=True, text=True)
+                for pid in out.stdout.strip().split():
+                    subprocess.run(["kill", "-9", pid])
+                for _ in range(30):  # kill -9 异步，轮询等端口真正释放
+                    if not _port_in_use(port):
+                        break
+                    import time
+                    time.sleep(0.1)
+            except Exception:  # noqa
+                pass
     else:
         # 未显式传：探测顺延，绝不杀占用进程
         port = pick_free_port()

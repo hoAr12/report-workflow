@@ -33,6 +33,7 @@ import re
 import sys
 import json
 import shutil
+import socket
 import subprocess
 import datetime
 import time
@@ -860,6 +861,7 @@ class Handler(BaseHTTPRequestHandler):
             # 统一 launcher 深自检用：tool/case/readonly/port 精确识别本实例，防串台误杀。
             self._send(200, {"tool": "framework", "readonly": False,
                              "port": self.server.server_port,
+                             "pid": os.getpid(),
                              "case": os.path.basename(os.path.normpath(self.server.case_dir)),
                              "files": len(list_framework_files(self.server.framework_dir))})
             return
@@ -1041,13 +1043,19 @@ def _blocks_of(path):
 
 
 def _port_in_use(port):
-    """端口是否被占用（lsof 探测；lsof 不可用时保守视为占用）。"""
+    """端口是否被占用（socket bind 探测，跨平台；Windows 无 lsof）。"""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        out = subprocess.run(["lsof", "-ti:%d" % port],
-                             capture_output=True, text=True)
-        return bool(out.stdout.strip())
-    except Exception:  # noqa
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("127.0.0.1", port))
+        return False
+    except OSError:
         return True
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
 
 
 def pick_free_port():
@@ -1079,20 +1087,22 @@ def main():
         sys.exit(2)
 
     if args.port is not None:
-        # 显式传 --port：保留原行为——清理本端口上的旧实例
+        # 显式传 --port：保留原行为——清理本端口上的旧实例。
+        # Windows 无 lsof/kill，跳过清理直接 bind（launcher 正常不传 --port，此分支几乎不触发）。
         port = args.port
-        try:
-            out = subprocess.run(["lsof", "-ti:%d" % port],
-                                 capture_output=True, text=True)
-            for pid in out.stdout.strip().split():
-                subprocess.run(["kill", "-9", pid])
-            # kill -9 是异步的：轮询等端口真正释放，避免紧跟的 bind 报 Address already in use
-            for _ in range(30):
-                if not _port_in_use(port):
-                    break
-                time.sleep(0.1)
-        except Exception:  # noqa
-            pass
+        if os.name != "nt":
+            try:
+                out = subprocess.run(["lsof", "-ti:%d" % port],
+                                     capture_output=True, text=True)
+                for pid in out.stdout.strip().split():
+                    subprocess.run(["kill", "-9", pid])
+                # kill -9 是异步的：轮询等端口真正释放，避免紧跟的 bind 报 Address already in use
+                for _ in range(30):
+                    if not _port_in_use(port):
+                        break
+                    time.sleep(0.1)
+            except Exception:  # noqa
+                pass
     else:
         # 未显式传：探测顺延，绝不杀占用进程
         port = pick_free_port()
