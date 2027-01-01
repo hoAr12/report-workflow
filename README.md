@@ -1,135 +1,149 @@
-# 房地产市调报告生成工作流（skill 分发版）
+# 房地产市调报告生成工作流 · Skills
 
-一套自包含的多 skill 工作流：**1 个大脑 + 4 个执行 skill + 1 份领域规则源**。
-大脑（`report-brain`）加载在主 agent 上，负责立项、订立执行标准、派发与验收；四个执行 skill 是零记忆一次性执行体，由大脑逐章派发。
+<div align="center">
 
-本仓库是「换机测试用」的干净分发副本，**不含**历史案例数据、`cases/`、`.bak-*` 备份、工作区记忆文件与任何本机绝对路径。
+**一个「大脑」+ 四个执行 skill，把房地产市调报告从立项到归档，变成一条可机验、不失控的流水线。**
 
-## 一、目录结构
+![python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
+![platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)
+![deps](https://img.shields.io/badge/deps-仅标准库·零第三方-green)
+![key](https://img.shields.io/badge/API_key-无需-orange)
+
+</div>
+
+---
+
+## 这是什么
+
+一套面向 **房地产市调报告** 的多 skill 工作流：**1 个「大脑」**（`report-brain`）+ **4 个零记忆执行 skill**（框架设计 / 数据搜集 / 报告撰写 / 审核输出），外加一份内置的领域规则源。大脑负责立项立法、订立执行标准、逐章派发与验收；四个执行 skill 各自只干一件事、跑完即销毁。
+
+## 亮点
+
+| 亮点 | 说明 |
+|---|---|
+| 🧠 **多 agent 协同编排** | 大脑统一下达、逐章派发、验收；四个执行体零记忆，接口契约由大脑统一管理 |
+| 🚧 **状态机驱动的硬约束门** | `STATE` 是唯一凭证，**4 处用户批准门** + 逐章放行门全部脚本级 fail-closed，杜绝「质量达标就自动往下走」 |
+| ✅ **机器可验的质量硬闸** | 合规脚本逐条机判（来源锚定、覆盖率、字数上限、越界字段…），不达标即阻断，不靠自觉 |
+| 🖥 **产物即审的本地编辑器** | 框架 / 事实包 / 底稿 / 审核 / 复盘 5 个编辑器，阶段产物落盘即自动调起，深自检 + 幂等复用 |
+| 📚 **经验自动沉淀** | 归档复盘把本项目教训升格为跨项目经验，经降噪 / 去重 / 提炼后逐份积累，越用越准 |
+| 📦 **零依赖 · 自包含 · 跨平台** | 纯 Python 标准库、内置领域规则源、无 API key；macOS / Windows / Linux 同一份代码 |
+
+## 架构总览
 
 ```
-report-workflow-skills-dist/
-├── brain/        # 大脑 report-brain：SKILL.md + references/（规格源）+ scripts/（脚本）+ post_actions.json
-├── framework/    # ① 框架设计 report-framework-designer
+                  ┌──────────────────────────────────────┐
+                  │           report-brain（大脑）           │
+                  │    立项立法 · 订立标准 · 逐章派发 · 验收    │
+                  └──────────────────────────────────────┘
+                       │ 派发               ▲ 验收（STATE 凭证）
+          ┌────────────┼─────────────┬─────┴──────────┐
+          ▼            ▼             ▼                ▼
+     ① 框架设计      ② 数据搜集     ③ 报告撰写       ④ 审核输出
+    (framework)    (collect)      (write)        (audit)
+          └────────────┴─ 阶段产物落盘 ─┴─ 自动调起本地审阅编辑器 ─┘
+                                     ↓
+                            归档复盘（经验升格为跨项目经验）
+```
+
+一条项目走完 7 个阶段：**立项 → 框架 → 搜集 → 撰写 → 审核 → 导出 → 归档**，每个阶段结束由「用户批准门」放行。
+
+## 目录结构
+
+```
+report-workflow/
+├── brain/        # 大脑：SKILL.md + references/（规格源）+ scripts/（状态机 / 门控 / 统一调起器）
+├── framework/    # ① 框架设计
 ├── collect/      # ② 数据搜集
 ├── write/        # ③ 报告撰写
 ├── audit/        # ④ 审核输出
-├── _shared/      # 领域规则源（只读）：references/（含 section_rules/ 六份）+ scripts/ + LICENSE
-├── .gitignore
+├── _shared/      # 领域规则源（只读）：章节专项原则 + 写作底线
 └── README.md
 ```
 
-`brain/` 是唯一契约源：`brain/references/` 下 `state_machine.md`、`execution_runbook.md`、`cross_skill_contracts.md`、`standard_schema.md`、`dispatch_protocol.md`、`archive_retro_contracts.md` 为规格源；`brain/scripts/` 下为机判脚本与统一调起器 `launch_tool.py`。
+---
 
-## 二、依赖
+## 快速安装
 
-- Python 3（仅标准库，无第三方包）。五个 skill 的自检脚本、状态机脚本、五个本地审阅/编辑器均为 stdlib。
-- 五个编辑器默认端口 8789–8793，占用时顺序顺延、不杀占用进程；浏览器打开回报的 URL 即可。
-- 无需 API key / token；仓库内不含任何凭据。
+### WorkBuddy（原生平台，完整支持）
 
-## 三、换机安装
+> 这套 skill 为 WorkBuddy 原生设计，完整链路（大脑派发 4 个执行 skill、状态机门控、本地编辑器自动调起）均已验证。
 
-### 3.1 一句话安装（推荐：零终端、零预装）
+**方式一 · 一句话安装（推荐，零终端、零预装）**
 
-**前提：本仓库已设为 Public**（私有仓库无法匿名下载，见 §六）。
-
-新电脑上打开 WorkBuddy 新建窗口，发下面这一句即可。agent 会自动下载仓库、把六个目录装进用户级 skills 目录并自检——全程无需在系统终端敲命令，也无需预装 Python（WorkBuddy 自带 Python 环境）：
+在 WorkBuddy 新建窗口，发这一句即可，agent 会自动下载、安装并自检：
 
 ```
 从 https://github.com/hoAr12/report-workflow 下载这个仓库，把里面的 brain、framework、collect、write、audit、_shared 六个目录复制到用户级 skills 目录（~/.workbuddy/skills/），然后运行 brain/scripts/check_skill_ready.py --skill-root ~/.workbuddy/skills 自检并报告结果。
 ```
 
-自检输出「全部就绪」后，**新开一个窗口**发 `加载 report-brain，启动新项目。`。若 fork 了本仓库，把 URL 换成你自己的。
+**方式二 · 手动安装**
 
-### 3.2 手动安装（备选：需在系统终端操作）
-
-`git clone` 后的目录名等于 GitHub 仓库名，用变量承接，避免写死路径：
+macOS / Linux：
 
 ```bash
-REPO="你的仓库名"          # 改成 GitHub 上实际的仓库名（引号内，不要用尖括号）
-DIST="$HOME/$REPO"
+git clone https://github.com/hoAr12/report-workflow.git
 mkdir -p ~/.workbuddy/skills
-cp -R "$DIST/brain" "$DIST/framework" "$DIST/collect" \
-      "$DIST/write" "$DIST/audit" "$DIST/_shared" \
-      ~/.workbuddy/skills/
+cp -R report-workflow/{brain,framework,collect,write,audit,_shared} ~/.workbuddy/skills/
 python3 ~/.workbuddy/skills/brain/scripts/check_skill_ready.py --skill-root ~/.workbuddy/skills
 ```
 
-要点：
-
-1. **拷实体目录，不要用软链**（宿主是否跟随软链未实测）。
-2. 五个目录 + `_shared` 必须**平级**放在同一层，该层即 `SKILL_ROOT`。
-3. 放完后**新开一个任务窗口**才生效。
-4. `check_skill_ready` 应输出「全部就绪」（硬标准：目录 + SKILL.md + 非空 scripts/ + 非空 references/）。
-5. **macOS 不预装 `python3`**：先跑 `python3 --version` 确认；报「需要安装开发者工具」时执行 `xcode-select --install`，或安装 Python.org 版本。全部脚本只用标准库，无需 pip 装包。
-6. **`cp -R` 到已存在的同名目录是「合并」不是「替换」**（macOS 实测：旧文件会残留）。若目标里已有旧版同名 skill 目录，先移走，或改用逐目录覆盖：
-   ```bash
-   for d in brain framework collect write audit _shared; do
-     rsync -a --delete "$DIST/$d/" "$HOME/.workbuddy/skills/$d/"
-   done
-   ```
-
-**Windows 安装（PowerShell）**：前置装好 Python 3（勾选 Add python.exe to PATH）：
+Windows（PowerShell）：
 
 ```powershell
-$REPO = "你的仓库名"
-$DIST = "$env:USERPROFILE\$REPO"
+git clone https://github.com/hoAr12/report-workflow.git
 $dst = "$env:USERPROFILE\.workbuddy\skills"
-New-Item -ItemType Directory -Force -Path $dst | Out-Null
 foreach ($d in 'brain','framework','collect','write','audit','_shared') {
-  Copy-Item -Recurse -Force "$DIST\$d" "$dst\$d"
+  Copy-Item -Recurse -Force ".\report-workflow\$d" "$dst\$d"
 }
 python "$dst\brain\scripts\check_skill_ready.py" --skill-root $dst
 ```
 
-注意 `.workbuddy` 是隐藏目录，文件管理器需开启「显示隐藏的项目」；放好后新开会话生效。
+### Codex（兼容加载）
 
-**跨平台（2027-01-02 起已适配）**：五个编辑器与统一调起器的端口探测用 `socket`、合规检查用 `sys.executable`、进程终止按 `os.name` 自动分派（Windows 走 `taskkill`、macOS/Linux 走 `os.kill`）。**同一份代码 macOS / Windows / Linux 通用，无需手动适配。**
+五个 skill 均带标准 `name` + `description` frontmatter，Codex 可识别。把文件夹放进 skills 目录即可：
 
-领域规则源路径 = `{RULES_ROOT}`，默认 `{SKILL_ROOT}/_shared/`，本仓库已内置，换机无需额外配置。
-若要把规则源放到别处，在首次加载时把实际路径写入 `STATE.json.rules_root`。
-
-## 四、启动与验证
-
-新窗口第一条消息，最简：
-
-```
-加载 report-brain，启动新项目。
+```bash
+mkdir -p ~/.agents/skills
+cp -R report-workflow/{brain,framework,collect,write,audit,_shared} ~/.agents/skills/
 ```
 
-大脑会自己跑 A1.5 就绪校验、读 runbook、按 7 维度分轮追问。若宿主没按名字匹配到，用路径版：
+> 旧路径 `~/.codex/skills` 仍兼容（legacy），但官方已迁移到 `~/.agents/skills`。
+>
+> **兼容边界**：本套 skill 的**完整多 skill 编排**（大脑把四个执行 skill 当作 sub-agent 逐个派发、验收）依赖平台的 sub-agent 机制，WorkBuddy 已原生支持并验证。Codex 采用兼容的 SKILL.md 标准，可加载 `report-brain` 并运行其 Python 脚本（状态机 / 门控 / 合规脚本均为跨平台 stdlib），但「大脑派发执行 skill」的完整链路在 Codex 上建议先跑小项目验证。
 
-```
-读取并加载 ~/.workbuddy/skills/brain/SKILL.md，启动新项目。
-```
+---
 
-建议先做一次加载自检，问一句：
+## 启动与调用
 
-```
-你的 skill_root 和 rules_root 分别是什么？四个兄弟 skill 是否齐全？
-```
-
-然后跑一个小项目，先过「立项 → 框架 → 人工确认」，别一上来上真项目。续做在途项目用：
-
-```
-加载 report-brain，续做 cases/{项目ID}
-```
-
-## 五、现行口径速查（避免与旧文档冲突）
-
-| 项 | 现行值 |
+| 平台 | 调用方式 |
 |---|---|
-| 阶段级用户批准门 | 4 处（B6 框架确认、C2c 搜集→撰写、C8-R 撰写→审核、D0 导出前裁决），全部脚本硬拦 |
-| checkpoint 合法值 | 8 个（`INIT_COMPLETE` / `FRAMEWORK_CONFIRMED` / `FACT_CONFIRMED` / `WRITE_CONFIRMED` / `EXPORT_CONFIRMED` / `EXPORT_DONE` / `ARCHIVE_CONFIRMED` / `ARCHIVE_DONE`） |
-| 阶段批准凭证 | `FACT→WRITE` 须 `write_decision.status=="approved"`；`WRITE→REVIEW` 须 `review_decision.status=="approved"` |
-| 章间门 | 每章停等用户放行：`check_chapter_gate.py --stage fact` + `mark-fact-reviewed`；`--stage draft` + `mark-reviewed` |
-| 编辑器自动调起 | 5 个工具统一走 `brain/scripts/launch_tool.py --tool {framework\|fact\|draft\|review\|retro} --case {id} --json`，钩子 B6'/C2'/C3'/C6'/D6' 自动执行，不需用户提出 |
-| STATE 纪律 | phase / checkpoint / 完成凭证只能由 `brain/scripts/state_writer.py` 写，且强制 `--evidence`；大脑不得手改 |
-| 执行粒度 | 逐章循环，同阶段内严禁同轮并行多章 |
+| **WorkBuddy** | 新窗口发：`加载 report-brain，启动新项目。`（续做：`加载 report-brain，续做 cases/{项目ID}`） |
+| **Codex** | CLI 里 `$report-brain` 显式调用，或 `/skills` 选择，或直接描述市调任务触发 |
 
-## 六、边界与注意
+启动后大脑会自检环境，按「物业类型 / 体量 / 阶段 / 基准日期 / 立场 / 读者」等维度分轮追问，再进入立项。
 
-- 本仓库只含 skill 文件与规则源；**不含** `cases/` 历史案例、`lessons/` 跨项目经验、`archive/` 归档索引与 `.workbuddy/memory/`。新机器上是「零经验」起点，经验文档随项目逐份生成。
-- 规则源 `_shared/` 为只读资产，附带原仓库 `LICENSE`；五个 skill 内对规则源的引用遵守「改副本不改源」纪律。
-- 五个编辑器是本地 HTTP 服务，仅在阶段收尾时由钩子调起，`STATE.tools.<键>` 记录运行态；不写完成凭证。
-- 「一句话安装」（§三 3.1）依赖仓库 Public；私有仓库需先在目标机配置 git 凭据（PAT/SSH）再走 §三 3.2 手动安装。测试期建议保持 Public。
+---
+
+## 依赖与环境
+
+- **Python 3**（仅标准库，无需 pip 装任何包；脚本由工作平台 agent 调用，平台自带 Python 环境即可）
+- 五个本地编辑器默认端口 8789–8793，占用自动顺延、不杀占用进程
+- **无需任何 API key / token**，仓库内不含凭据
+- 跨平台：端口探测用 `socket`、进程终止按 `os.name` 自动分派（Windows `taskkill` / macOS·Linux `os.kill`）
+
+## 关键机制速览
+
+| 机制 | 现行值 |
+|---|---|
+| 用户批准门 | 4 处（框架确认 / 搜集→撰写 / 撰写→审核 / 导出前），脚本硬拦 |
+| 章间门 | 每章停等用户放行，`check_chapter_gate.py` fail-closed |
+| checkpoint | 8 个合法值（`INIT_COMPLETE` … `ARCHIVE_DONE`） |
+| 完成凭证 | `STATE` 唯一凭证，只能由 `state_writer.py` 写入并强制留证据 |
+
+---
+
+## 边界
+
+- 本仓库只含 skill 与规则源，**不含**历史案例 / 跨项目经验 / 归档索引——新机器是「零经验」起点，经验随项目逐份生成。
+- 领域规则源 `_shared/` 为只读资产，附原仓库 `LICENSE`。
+- 建议先在目标平台跑通一个小项目（立项 → 框架 → 人工确认）再上真实项目。
