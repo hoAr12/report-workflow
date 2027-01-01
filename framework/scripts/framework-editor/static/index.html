@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>框架审阅 / 编辑器</title>
+<style>
+  :root{
+    --bg:#0e0e10; --panel:#16161a; --panel2:#1d1d22; --border:#2a2a31;
+    --text:#e6e6ea; --muted:#9a9aa3; --accent:#F59E08; --accent2:#fbbf24;
+    --green:#3fb950; --red:#f85149; --blue:#58a6ff; --amber:#f0a020;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:13px;}
+  header{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--border);
+    padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.3px}
+  header h1 span{color:var(--accent)}
+  .versions{display:flex;gap:6px;flex-wrap:wrap}
+  .verbtn{padding:5px 12px;border:1px solid var(--border);background:var(--panel2);
+    color:var(--muted);border-radius:8px;cursor:pointer;font-size:12px;display:flex;align-items:center;gap:6px}
+  .verbtn.active{color:#fff;border-color:var(--accent);background:#2a2113}
+  .verbtn .cov{font-size:10px;opacity:.8;background:#00000033;padding:1px 6px;border-radius:6px}
+  .spacer{flex:1}
+  .btn{padding:6px 14px;border-radius:8px;border:1px solid var(--border);
+    background:var(--panel2);color:var(--text);cursor:pointer;font-size:12px}
+  .btn.primary{background:var(--accent);color:#1a1300;border-color:var(--accent);font-weight:600}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .dirty-dot{width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block}
+  .pill{font-size:11px;padding:3px 9px;border-radius:8px;background:var(--panel2);color:var(--muted);
+    border:1px solid var(--border);font-weight:600}
+  .pill.ok{color:var(--green);border-color:#1f3a24}
+  .pill.bad{color:var(--red);border-color:#3a1f1f}
+  .toolbar{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--panel);
+    border-bottom:1px solid var(--border);flex-wrap:wrap}
+  .toolbar input[type=text]{background:var(--panel2);border:1px solid var(--border);
+    color:var(--text);padding:5px 9px;border-radius:7px;width:240px}
+  .toolbar label{color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px}
+  .banner{padding:8px 16px;background:#2a2113;color:var(--accent2);font-size:12px;display:none}
+  .banner.info{background:#16161a;color:var(--muted);border-bottom:1px solid var(--border);display:block}
+  .banner.info b{color:var(--accent2)}
+  main{padding:14px 16px;overflow:auto}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;margin-bottom:18px;overflow:hidden}
+  .panel-head{padding:9px 14px;background:var(--panel2);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:13px}
+  .panel-head .tw{transition:transform .15s;display:inline-block;color:var(--accent)}
+  .panel.collapsed .tw{transform:rotate(-90deg)}
+  .panel-body{padding:10px 14px}
+  .panel.collapsed .panel-body{display:none}
+  /* 落地表 */
+  table.land{width:100%;border-collapse:collapse;font-size:12px}
+  table.land th,table.land td{border-bottom:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
+  table.land th{color:var(--muted);font-weight:600;font-size:11px;white-space:nowrap}
+  table.land td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--accent2);white-space:nowrap;font-weight:600}
+  table.land td{overflow-wrap:anywhere}
+  table.land .land-mean{color:#bfbfc8;font-size:12px;line-height:1.55;min-width:210px;max-width:390px}
+  .land-bad{color:var(--red)}
+  .land-ok{color:var(--green)}
+  /* 章节树 */
+  .chapter{border:1px solid var(--border);border-radius:10px;margin-bottom:14px;overflow:hidden}
+  .ch-head{padding:10px 14px;background:var(--panel);display:flex;align-items:center;gap:10px;cursor:pointer}
+  .ch-head:hover{background:var(--panel2)}
+  .ch-head .tw{color:var(--accent);transition:transform .15s}
+  .chapter.collapsed .tw{transform:rotate(-90deg)}
+  .ch-head .chtitle{font-weight:600;font-size:13.5px}
+  .ch-head .chtitle-input{font-weight:600;font-size:13.5px;color:var(--text);background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:3px 8px;min-width:240px;max-width:440px;font-family:inherit}
+  .ch-head .chtitle-input:focus{outline:none;border-color:var(--accent)}
+  .ch-head .chsub{color:var(--muted);font-size:11px;margin-left:4px}
+  .ch-ctrls{margin-left:auto;display:flex;gap:6px;align-items:center}
+  .ch-move,.ch-del{font-size:12px;padding:2px 9px;border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:6px;cursor:pointer}
+  .ch-move:disabled{opacity:.35;cursor:not-allowed}
+  .ch-del{border-color:var(--red);color:var(--red)}
+  .ch-move:hover:not(:disabled){filter:brightness(1.4)}
+  .ch-del:hover{filter:brightness(1.4)}
+  .sec-ctrls{margin-left:auto;display:flex;gap:6px;align-items:center}
+  .sec-del{font-size:11px;padding:2px 8px;border:1px solid var(--red);background:var(--panel2);color:var(--red);border-radius:6px;cursor:pointer}
+  .sec-del:hover{filter:brightness(1.4)}
+  .newch .ch-note{color:var(--muted);font-size:12px;padding:8px 4px}
+  .ch-body{padding:6px 14px 12px}
+  .chapter.collapsed .ch-body{display:none}
+  .cfields{display:grid;grid-template-columns:200px 1fr;gap:6px 12px;margin:6px 0 10px;
+    padding:8px 10px;background:#131318;border:1px solid var(--border);border-radius:8px}
+  .cfield-label{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px}
+  .miss-x{color:var(--red);font-weight:700}
+  .section{border:1px solid var(--border);border-radius:9px;margin:9px 0;overflow:hidden;background:var(--panel)}
+  .sec-head{padding:8px 12px;background:var(--panel2);display:flex;align-items:center;gap:9px;cursor:pointer}
+  .sec-head .tw{color:var(--accent);transition:transform .15s;font-size:11px}
+  .section.collapsed .tw{transform:rotate(-90deg)}
+  .sec-head .sectitle{font-weight:600;font-size:13px}
+  .sec-head .sectitle-input{font-weight:600;font-size:13px;color:var(--text);background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:3px 8px;min-width:180px;max-width:360px;font-family:inherit}
+  .sec-head .sectitle-input:focus{outline:none;border-color:var(--accent)}
+  .sec-head .secsub{color:var(--muted);font-size:11px}
+  .sec-body{padding:8px 12px 12px}
+  .section.collapsed .sec-body{display:none}
+  .secfields{display:grid;grid-template-columns:160px 1fr;gap:6px 12px;margin-bottom:8px}
+  .sinput{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    font-size:12px;font-family:inherit;padding:5px 8px;border-radius:6px;outline:none;resize:vertical;line-height:1.5}
+  .sinput:hover{border-color:#3a3a44}
+  .sinput:focus{border-color:var(--accent);background:#23232a}
+  .sinput.changed{box-shadow:inset 2px 0 0 var(--accent)}
+  .sinput.miss{background:#3a1d1d}
+  /* 必含数据项 */
+  .di-title{font-size:12px;color:var(--accent2);margin:6px 0 4px;font-weight:600;
+    display:flex;align-items:center;gap:8px}
+  .di-title .cnt{color:var(--muted);font-weight:400}
+  .dilist{display:flex;flex-direction:column;gap:6px}
+  .di-row{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--border);border-radius:7px;
+    padding:6px 8px;background:#131318}
+  .di-row.bad{border-color:var(--red);background:#2a1414}
+  .di-row.changed{box-shadow:inset 2px 0 0 var(--accent)}
+  .tag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;white-space:nowrap;margin-top:3px}
+  .tag.D{background:#10243a;color:var(--blue);border:1px solid #1f3d5c}
+  .tag.A{background:#10261a;color:var(--green);border:1px solid #1f4029}
+  .tag.Q{background:#2a2113;color:var(--amber);border:1px solid #4a3a1a}
+  .tag.NA{background:#2a1414;color:var(--red);border:1px solid #4a2020}
+  .di-input{flex:1;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    font-size:12px;font-family:ui-monospace,Menlo,monospace;padding:4px 7px;border-radius:6px;outline:none;line-height:1.5}
+  .di-input:focus{border-color:var(--accent);background:#23232a}
+  .di-err{color:var(--red);font-size:11px;margin-top:2px}
+  .di-del{color:var(--red);cursor:pointer;border:none;background:none;font-size:15px;margin-top:1px}
+  .add-di{margin-top:6px;font-size:11px;color:var(--accent2);background:var(--panel2);
+    border:1px dashed var(--border);border-radius:6px;padding:4px 9px;cursor:pointer}
+  .add-di:hover{border-color:var(--accent)}
+  /* 必含数据项 · 格式提示 */
+  .di-help{margin-left:auto;font-size:11px;font-weight:400;color:var(--muted);background:none;
+    border:1px solid var(--border);border-radius:6px;padding:2px 8px;cursor:pointer}
+  .di-help:hover,.di-help.on{color:var(--accent2);border-color:var(--accent)}
+  .di-format{display:none;margin:2px 0 8px;padding:8px 11px;border:1px solid var(--border);
+    border-radius:7px;background:#121217;color:var(--muted);font-size:11.5px;line-height:1.75}
+  .di-format.show{display:block}
+  .di-format code,.di-format .mono{font-family:ui-monospace,Menlo,monospace;color:var(--text);
+    background:#1d1d22;border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:11px}
+  .di-format b{color:var(--accent2);font-weight:600}
+  .di-format ul{margin:4px 0 6px;padding-left:18px}
+  .di-format li{margin:1px 0}
+  .di-format .eg{color:var(--green)}
+  .del-sec{color:var(--muted);font-size:11px;cursor:pointer;margin-left:auto}
+  .hint{color:var(--muted);font-size:11px;line-height:1.6}
+  .norm-warn{display:none;margin:8px 0;padding:10px 12px;border-radius:8px;
+    background:#2a1414;border:1px solid var(--red);color:var(--red);font-size:12px;line-height:1.5}
+  .norm-warn b{color:#ff7b72}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal.show{display:flex}
+  .modal-box{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    width:720px;max-width:92vw;max-height:86vh;overflow:auto;padding:18px}
+  .modal-box h3{margin:0 0 10px;font-size:14px}
+  .diffrow{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;padding:6px 8px;
+    border-bottom:1px solid var(--border);white-space:pre-wrap;line-height:1.5}
+  .diffrow .old{color:var(--red)} .diffrow .new{color:var(--green)}
+  .vrow{font-size:12px;padding:5px 8px;border-bottom:1px solid var(--border);line-height:1.5}
+  .vrow.err{color:var(--red)} .vrow.ok{color:var(--green)}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);
+    border:1px solid var(--border);padding:10px 16px;border-radius:10px;font-size:12px;display:none;z-index:60;max-width:80vw}
+  .toast.err{border-color:var(--red);color:var(--red)}
+  .toast.ok{border-color:var(--green);color:var(--green)}
+</style>
+</head>
+<body>
+<header>
+  <h1>框架<span>审阅 / 编辑器</span></h1>
+  <div class="versions" id="versions"></div>
+  <div class="spacer"></div>
+  <span id="covPill" class="pill">规格完整率 —</span>
+  <span id="dirty" class="dirty-dot" style="display:none"></span>
+  <button class="btn" id="validateBtn">校验 (F-09/F-13/F-14…)</button>
+  <button class="btn primary" id="saveBtn" disabled>保存 (Ctrl/Cmd+S)</button>
+</header>
+
+<div class="banner info" id="infoBanner">
+  📝 这是框架产物 <b>FRAMEWORK_v{N.M}.md</b> 的可视化审阅载体 —— 它是框架环节<b>唯一强制人工 checkpoint</b>。
+  单元格 / 数据项可直接编辑，改完点「保存」(Ctrl/Cmd+S)。保存前自动备份、校验 mtime 冲突、并跑合规检查。
+  <b>编辑器不替代框架专业判断与人工确认。</b>
+</div>
+<div class="banner" id="banner"></div>
+
+<div class="toolbar">
+  <input type="text" id="search" placeholder="搜索 章节 / 字段 / 数据项 …" />
+  <button class="btn" id="addChapterBtn">＋ 新增章</button>
+  <label><input type="checkbox" id="onlyChanged" /> 只看已改</label>
+  <label><input type="checkbox" id="normChk" /> 统一规范格式（normalize）</label>
+  <span id="stat" style="color:var(--muted);font-size:12px"></span>
+</div>
+
+<main id="main"></main>
+
+<!-- 保存前预览 -->
+<div class="modal" id="saveModal">
+  <div class="modal-box">
+    <h3>保存前 · 改动预览</h3>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">允许与原先标准/总览不一致，以你的编辑为准；确认写入后，检查单据将自动同步为当前最新版本。</div>
+    <div id="diffBody"></div>
+    <label style="display:flex;gap:6px;align-items:center;margin:10px 0;color:var(--accent2);font-size:12px">
+      <input type="checkbox" id="normChk2" /> 统一规范格式（normalize：重写规范字段名 + 固定字段顺序 + 规范标题 + 数据项归并；不改取值/不删节/不改三元组/不动版本记录，但有备份可回退）
+    </label>
+    <div id="normWarn" class="norm-warn">
+      <b>⚠️ 已开启 normalize：</b>保存后将把本文件<b>所有</b>节点重写为规范格式 —— 字段名统一为规范全称、章/节按固定字段顺序、
+      改用规范 <code>### N.M</code> 标题、必含数据项子项归并。原排版（缩写字段名、尾部空白、非标准标题）会被<b>统一改写</b>，
+      且不可局部撤销（但有自动备份可回滚）。建议仅在需要统一全文件格式时勾选。
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelSave">取消</button>
+      <button class="btn primary" id="confirmSave">确认写入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 校验结果 -->
+<div class="modal" id="validModal">
+  <div class="modal-box">
+    <h3>合规 / 规格校验结果</h3>
+    <div id="validBody"></div>
+    <div class="modal-actions">
+      <button class="btn primary" id="closeValid">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = "";
+let S = null;
+let edits = {};            // key -> newValue
+let pendingAdds = [];      // {ch, sec, text}
+let pendingDeletes = new Set(); // key "d|ch|sec|idx"
+let chapterOrder = [];     // 当前章顺序（chId 数组，可重排）
+let chapterDeletes = new Set(); // 待删除章 chId
+let pendingNewChapters = []; // [{tempId, title}] 待新增章
+let chapterTitles = {};     // 章标题改名：chId -> 新标题文字（仅存改动的）
+let sectionTitles = {};     // 节标题改名："chId|secId" -> 新标题文字（仅存改动的）
+let pendingSectionDeletes = new Set(); // 待删除节 "ch|sec"
+let validResult = null;    // 最近一次 /api/validate 结果
+
+const $ = (s)=>document.querySelector(s);
+const ce = (t)=>document.createElement(t);
+
+// schema 常量（与 check_framework_fields.py 保持一致）
+const CHAPTER_FIELDS = ['章字数','占比','本章定位','适用专项原则','来源默认','章级禁止项','节序列逻辑'];
+const SECTION_FIELDS = ['字数','本节要回答的问题','禁止项','图表需求','来源要求','本节判据','分析方法','上游依赖']; // 8 单值字段，必含数据项单独渲染
+const DI_FIELD = '必含数据项';
+const DATA_TYPE_TAGS = ['数·单点','数·时序','文·政策','文·趋势','案'];
+const DATA_WINDOW_RE = /·\d{4}-\d{4}|·近\d+年/;
+
+// 24 条标准的内涵（骨架层固定）。仅用于编辑器展示，不写入框架产物、不参与校验。
+const STANDARD_MEANINGS = {
+  "S-01": "章节执行顺序：各章严格按框架顺序推进，不跳章、不并行。",
+  "S-02": "执行粒度：各章是分章各跑一遍还是全篇单趟；大体量分章防上下文撑爆。",
+  "S-03": "人工 checkpoint 位置：全程只在框架产出后停一次等用户确认。",
+  "S-04": "派发必注入锚定三元组：每次派发带项目 ID、框架版本、标准版本，防串台。",
+  "S-05": "撰写必读前序决策史：重做前先读上一版为何被退回，避免重复踩坑。",
+  "S-06": "回传必声明版本三元组：回传首行须与派发锚定逐项一致。",
+  "S-07": "必写数据点覆盖率：每节写清 N 个必采、M 个实采与未采原因。",
+  "S-08": "必写本节判据：每节写明口径与判断依据，供审核复核。",
+  "S-09": "回传摘要字数上限：sub-agent 回传的进度摘要最多写多少字。",
+  "S-10": "缺失数据处理档位链：按 用户提供 > AI 搜索 > 区间表达 > 定性描述 > [*] > 删除 逐级降级。",
+  "S-11": "来源权威分级：按 Tier 0–5 标注来源可信等级，政府与官方统计最高。",
+  "S-12": "竞品对比数量：第 4 章选几个对标盘；住宅 3 个、商业 4 个。",
+  "S-13": "禁止行为清单：无来源数据、emoji、反问句、三段式标签等 8 条红线。",
+  "S-14": "越界防护（Step 边界）：各环节只做本职，不写上游、下游的内容。",
+  "S-15": "卡死重复操作阈值：连续 3 次无进展即中断，升级人工决策。",
+  "S-16": "单节轮次上限：同一节最多退回重做几轮，超过就停下来找用户。",
+  "S-17": "合规 fail 重试上限：校验不通过累计几次后必须升级人工，不得自行放行。",
+  "S-18": "旧版保留策略：append-only，产物带版本号，禁止删除或覆盖旧版。",
+  "S-19": "版本号格式：章节稿用 v{N}，框架用 v{N.M}。",
+  "S-20": "字数校验强度：字数不达标时卡住不给过，还是仅记告警继续走。",
+  "S-21": "L3 抽检数据点数：审核时随机抽几个数据点回去核来源真伪。",
+  "S-22": "导出格式：最终交付 docx 还是 md。",
+  "S-23": "检索渠道白名单：允许去哪些网站找数，按物业类型分档。",
+  "S-24": "标准变更审批：任何 S-xx 取值要改都必须人工批准，不得自行调整。"
+};
+
+// 必含数据项统一撰写格式（与 validateDI / F-14 校验规则逐条对应）
+const DI_GUIDE_HTML = `
+  <div><b>统一模板</b> <code>[D][类型·窗口·地域] 指标名（单位，期次，来源口径）</code></div>
+  <ul>
+    <li><b>标记</b>：<code>[D]</code> 定量必采 · <code>[A]</code> 分析派生 · <code>[?]</code> 待定（须附不少于 8 字理由）</li>
+    <li><b>类型</b>（[D] 必填，5 选 1）：<code>数·单点</code> <code>数·时序</code> <code>文·政策</code> <code>文·趋势</code> <code>案</code>；地域后缀如 <code>·市</code> <code>·区</code> <code>·片区</code></li>
+    <li><b>窗口</b>：含 <code>数·时序</code> 必须带 <code>·近5年</code> 或 <code>·2021-2025</code>；含「至少」须写 <code>≥N</code></li>
+    <li><b>正文</b>：指标须具名、可检索、可核实；括号内写清单位、期次、来源口径</li>
+  </ul>
+  <div><b>示例</b> <span class="mono eg">[D][数·时序·2021-2025·市] 深圳市地区生产总值（亿元，年度，深圳市统计局统计公报口径）</span></div>`;
+
+const openHints = new Set();              // 已就地展开格式说明的节
+function hintKey(ch,sec){ return ch+"|"+sec; }
+
+function toast(msg, kind){
+  const t=$("#toast"); t.textContent=msg; t.className="toast "+(kind||""); t.style.display="block";
+  clearTimeout(t._t); t._t=setTimeout(()=>t.style.display="none",4200);
+}
+function esc(s){ return (s||"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+// ---- key helpers ----
+function fKey(ch, sec, field){ return "f|"+ch+"|"+sec+"|"+field; }
+function dKey(ch, sec, idx){ return "d|"+ch+"|"+sec+"|"+idx; }
+function isChField(k){ return k.split("|")[2]==="__ch__"; }
+
+// ---- 取原始值 ----
+function origChField(ch, field){
+  const c = S.chapters.find(x=>x.chId===ch); if(!c) return "";
+  const el = c.elements.find(e=>e.type==="line" && e.field===field);
+  return el ? (el.value||"") : "";
+}
+function origSecField(ch, sec, field){
+  const c = S.chapters.find(x=>x.chId===ch); if(!c) return "";
+  const s = c.sections.find(x=>x.secId===sec); if(!s) return "";
+  const el = s.elements.find(e=>e.type==="line" && e.field===field);
+  return el ? (el.value||"") : "";
+}
+function origDataItem(ch, sec, idx){
+  const c = S.chapters.find(x=>x.chId===ch); if(!c) return null;
+  const s = c.sections.find(x=>x.secId===sec); if(!s) return null;
+  return s.dataItems.find(d=>d.idx===idx) || null;
+}
+function curChField(ch, field){
+  const k=fKey(ch,"__ch__",field); return (k in edits)?edits[k]:origChField(ch,field);
+}
+function curSecField(ch, sec, field){
+  const k=fKey(ch,sec,field); return (k in edits)?edits[k]:origSecField(ch,sec,field);
+}
+function curDataItemText(ch, sec, idx){
+  const k=dKey(ch,sec,idx); return (k in edits)?edits[k]:(origDataItem(ch,sec,idx)||{text:""}).text;
+}
+
+// ---- F-14 即时校验 ----
+function validateDI(text){
+  const item=(text||"").trim();
+  const res={tag:null,ok:true,errors:[]};
+  const m=item.match(/^\[([DA\?])\]/);
+  if(!m){ res.ok=false; res.errors.push("缺 [D]/[A]/[?] 标记"); return res; }
+  const tag=m[1]; res.tag=tag;
+  if(tag==="D"){
+    const hasType=DATA_TYPE_TAGS.some(t=>item.includes(t));
+    if(!hasType){ res.ok=false; res.errors.push("[D] 缺采集类型(数·单点/数·时序/文·政策/文·趋势/案)"); }
+    if(item.includes("数·时序") && !DATA_WINDOW_RE.test(item)){ res.ok=false; res.errors.push("数·时序缺窗口(·近5年/·2020-2025)"); }
+    if(item.includes("至少") && !item.includes("≥")){ res.ok=false; res.errors.push("含「至少」须标 ≥N"); }
+  } else if(tag==="?"){
+    if(item.length<8){ res.ok=false; res.errors.push("[?] 须附理由(≥8字)"); }
+  }
+  return res;
+}
+
+// ---- 状态 ----
+function updateDirty(){
+  const d = Object.keys(edits).length>0 || pendingAdds.length>0 || pendingDeletes.size>0
+          || pendingNewChapters.length>0 || chapterDeletes.size>0
+          || pendingSectionDeletes.size>0
+          || Object.keys(chapterTitles).length>0
+          || Object.keys(sectionTitles).length>0
+          || (chapterOrder.join("|") !== (S?S.chapters.map(c=>c.chId).join("|"):""));
+  $("#dirty").style.display = d?"inline-block":"none";
+  $("#saveBtn").disabled = d ? false : true;
+}
+function changedSet(){
+  const set=new Set();
+  Object.keys(edits).forEach(k=>set.add(k));
+  pendingAdds.forEach(a=>set.add("add|"+a.ch+"|"+a.sec));
+  pendingDeletes.forEach(k=>set.add(k));
+  pendingSectionDeletes.forEach(k=>set.add(k));
+  return set;
+}
+
+// ---- 章级结构操作（增 / 删 / 重排）----
+function getRenderChapters(){
+  const map={}; S.chapters.forEach(c=>map[c.chId]=c);
+  const list=[];
+  chapterOrder.forEach(id=>{ if(!chapterDeletes.has(id) && map[id]) list.push(map[id]); });
+  pendingNewChapters.forEach(nc=>list.push({__new:true, tempId:nc.tempId, title:nc.title, fields_found:[], sections:[]}));
+  return list;
+}
+function moveChapter(id, dir){
+  const i=chapterOrder.indexOf(id); const j=i+dir;
+  if(i<0||j<0||j>=chapterOrder.length) return;
+  const t=chapterOrder[i]; chapterOrder[i]=chapterOrder[j]; chapterOrder[j]=t;
+  updateDirty(); render();
+}
+
+// ---- 加载 ----
+async function loadFiles(){
+  const r = await fetch(API+"/api/files"); const list = await r.json();
+  const box=$("#versions"); box.innerHTML="";
+  list.forEach(f=>{
+    const b=ce("button"); b.className="verbtn"; b.dataset.name=f.name;
+    const ver=(f.name.match(/v([\d.]+)/)||[])[1]||f.name;
+    b.innerHTML = "v"+ver + (f.coverage?`<span class="cov">${f.coverage}</span>`:"");
+    b.title=f.name+(f.readonly?"（只读）":"");
+    if(f.readonly) b.style.opacity=".5";
+    b.onclick=()=>selectFile(f.name);
+    box.appendChild(b);
+  });
+  if(list.length) selectFile(list[0].name);
+}
+async function selectFile(name){
+  const r = await fetch(API+"/api/file?name="+encodeURIComponent(name));
+  S = await r.json();
+  edits={}; pendingAdds=[]; pendingDeletes=new Set(); validResult=null;
+  chapterOrder=S.chapters.map(c=>c.chId); chapterDeletes=new Set(); pendingNewChapters=[]; chapterTitles={}; sectionTitles={};
+  pendingSectionDeletes=new Set();
+  $("#normChk").checked=false; $("#normChk2").checked=false; $("#normWarn").style.display="none";
+  document.querySelectorAll(".verbtn").forEach(b=>b.classList.toggle("active", b.dataset.name===name));
+  const ro = !!S.readonly;
+  if(ro){ $("#banner").style.display="block";
+    $("#banner").textContent="该版本为只读（已定稿/基线），不可编辑，仅作审阅对照。"; }
+  else { $("#banner").style.display="none"; }
+  $("#banner").classList.toggle("info", false);
+  $("#covPill").textContent = "规格完整率 "+S.coverage;
+  $("#covPill").className = "pill " + (S.coverage==="0/0"?"":(S.coverage.startsWith(S.secCount+"/")&&S.coverage.endsWith(S.secCount+"")?"ok":"ok"));
+  window._readonly = ro;
+  render();
+  updateDirty();
+}
+
+// ---- 渲染 ----
+function render(){
+  const main=$("#main"); main.innerHTML="";
+  const q=$("#search").value.trim().toLowerCase();
+  const onlyChg=$("#onlyChanged").checked;
+  const chg=changedSet();
+  const ro = window._readonly;
+
+  // 1) 标准取值落地表面板 (F-09 实时：落点可寻址)
+  const land = (S.fileBlocks||[]).find(b=>b.kind==="标准取值落地表");
+  if(land && land.table && land.table.length){
+    const secIds = new Set();
+    S.chapters.forEach(c=>c.sections.forEach(s=>secIds.add(s.secId)));
+    const p=ce("div"); p.className="panel"; p.id="landPanel";
+    const ph=ce("div"); ph.className="panel-head";
+    ph.innerHTML=`<span class="tw">▾</span> 标准取值落地表 <span class="hint">（含 24 条标准内涵 · F-09 实时校验落点节号可寻址）</span>`;
+    ph.onclick=()=>p.classList.toggle("collapsed");
+    p.appendChild(ph);
+    const pb=ce("div"); pb.className="panel-body";
+    const tbl=ce("table"); tbl.className="land";
+    tbl.innerHTML="<thead><tr><th>标准编号</th><th>标准内涵</th><th>取值</th><th>落点(节号)</th><th>校验</th></tr></thead>";
+    const tb=ce("tbody");
+    land.table.forEach(row=>{
+      if(!row || !row[0] || !row[0].startsWith("S-")) return;
+      const code=row[0], val=(row[1]||""), land_pt=(row[2]||"");
+      const mean=STANDARD_MEANINGS[code]||"未收录该编号，请核对标准骨架";
+      const refs=(land_pt.match(/\d+\.\d+/g)||[]);
+      const badRefs=refs.filter(r=>![...secIds].some(x=>x===r||x.startsWith(r+" ")));
+      const tr=ce("tr");
+      tr.innerHTML=`<td>${esc(code)}</td><td class="land-mean">${esc(mean)}</td><td>${esc(val)}</td><td>${esc(land_pt)}</td>`+
+        `<td class="${badRefs.length?'land-bad':'land-ok'}">${badRefs.length?('✗ 落点缺失: '+badRefs.join(',')):'✓ 可寻址'}</td>`;
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb); pb.appendChild(tbl); p.appendChild(pb); main.appendChild(p);
+  }
+
+  // 1b) 必含数据项撰写格式（全局说明；每节标题右侧按钮可就地展开同一份）
+  {
+    const gp=ce("div"); gp.className="panel"; gp.id="diGuidePanel";
+    const gh=ce("div"); gh.className="panel-head";
+    gh.innerHTML=`<span class="tw">▾</span> 必含数据项 · 撰写格式 <span class="hint">（新增前请对照；各节标题右侧「格式说明」可就地展开）</span>`;
+    gh.onclick=()=>gp.classList.toggle("collapsed");
+    const gb=ce("div"); gb.className="panel-body";
+    const gd=ce("div"); gd.className="di-format show"; gd.innerHTML=DI_GUIDE_HTML;
+    gb.appendChild(gd); gp.appendChild(gh); gp.appendChild(gb); main.appendChild(gp);
+  }
+
+  // 2) 章节树
+  let shown=0, total=0;
+  const renderChs = getRenderChapters();
+  renderChs.forEach(ch=>{
+    total += (ch.sections?ch.sections.filter(s=>!pendingSectionDeletes.has(ch.chId+"|"+s.secId)).length:0);
+    // 新增章（保存前临时卡片：默认标题「新章节」，不可编辑；保存后生成空 7 字段章）
+    if(ch.__new){
+      const chCard=ce("div"); chCard.className="chapter newch";
+      const chHead=ce("div"); chHead.className="ch-head";
+      chHead.innerHTML=`<span class="tw">▾</span>
+        <input class="chtitle-input" value="${esc(ch.title||'新章节')}" data-temp="${esc(ch.tempId)}" ${ro?'readonly':''}>
+        <span class="chsub">新章·待保存生成</span>
+        <span class="pill">新增</span>`;
+      const nt=chHead.querySelector('.chtitle-input');
+      if(nt && !ro){
+        nt.addEventListener('click',e=>e.stopPropagation());
+        nt.oninput=()=>{ pendingNewChapters=pendingNewChapters.map(n=>n.tempId===ch.tempId?{...n,title:nt.value}:n); updateDirty(); };
+      }
+      const ctrls=ce("span"); ctrls.className="ch-ctrls";
+      const del=ce("button"); del.className="ch-del"; del.textContent="删除章";
+      del.onclick=(e)=>{ e.stopPropagation(); pendingNewChapters=pendingNewChapters.filter(n=>n.tempId!==ch.tempId); updateDirty(); render(); };
+      ctrls.appendChild(del); chHead.appendChild(ctrls);
+      chHead.onclick=()=>chCard.classList.toggle("collapsed");
+      const chBody=ce("div"); chBody.className="ch-body";
+      const note=ce("div"); note.className="ch-note"; note.textContent="保存后将生成含 7 个空字段的新章；保存后可继续编辑其字段与数据项。";
+      chBody.appendChild(note);
+      chCard.appendChild(chHead); chCard.appendChild(chBody); main.appendChild(chCard);
+      return;
+    }
+    const chCard=ce("div"); chCard.className="chapter";
+    const chHead=ce("div"); chHead.className="ch-head";
+    const cfFound = CHAPTER_FIELDS.filter(f=>ch.fields_found.includes(f)).length;
+    const dispTitle = (chapterTitles[ch.chId]!==undefined)?chapterTitles[ch.chId]:(ch.title||ch.chId);
+    chHead.innerHTML=`<span class="tw">▾</span>
+      <input class="chtitle-input" value="${esc(dispTitle)}" data-chid="${esc(ch.chId)}" ${ro?'readonly':''}>
+      <span class="chsub">${esc(ch.chId)}</span>
+      <span class="pill ${cfFound===CHAPTER_FIELDS.length?'ok':'bad'}">章字段 ${cfFound}/${CHAPTER_FIELDS.length}</span>`;
+    const titleInput=chHead.querySelector('.chtitle-input');
+    if(titleInput && !ro){
+      titleInput.addEventListener('click',e=>e.stopPropagation());
+      titleInput.oninput=()=>{
+        const v=titleInput.value; const orig=ch.title||ch.chId;
+        if(v===orig) delete chapterTitles[ch.chId];
+        else chapterTitles[ch.chId]=v;
+        updateDirty();
+      };
+    }
+    // 章级控件：上移 / 下移 / 删除（章标题文字可编辑，## chN 前缀锁定）
+    const ctrls=ce("span"); ctrls.className="ch-ctrls";
+    const pos=chapterOrder.indexOf(ch.chId);
+    const up=ce("button"); up.className="ch-move"; up.textContent="↑"; up.title="上移"; up.disabled=(pos<=0);
+    const dn=ce("button"); dn.className="ch-move"; dn.textContent="↓"; dn.title="下移"; dn.disabled=(pos>=chapterOrder.length-1);
+    const del=ce("button"); del.className="ch-del"; del.textContent="删除章";
+    up.onclick=(e)=>{ e.stopPropagation(); moveChapter(ch.chId,-1); };
+    dn.onclick=(e)=>{ e.stopPropagation(); moveChapter(ch.chId,1); };
+    del.onclick=(e)=>{ e.stopPropagation(); chapterDeletes.add(ch.chId); updateDirty(); render(); };
+    ctrls.appendChild(up); ctrls.appendChild(dn); ctrls.appendChild(del); chHead.appendChild(ctrls);
+    chHead.onclick=()=>chCard.classList.toggle("collapsed");
+    chCard.appendChild(chHead);
+
+    const chBody=ce("div"); chBody.className="ch-body";
+    // 章级 7 字段
+    const cgrid=ce("div"); cgrid.className="cfields";
+    CHAPTER_FIELDS.forEach(f=>{
+      const lab=ce("div"); lab.className="cfield-label";
+      const has=ch.fields_found.includes(f);
+      lab.innerHTML=`${f} ${has?'':'<span class="miss-x">✗</span>'}`;
+      const inp=ce("textarea"); inp.className="sinput"+(has?"":" miss")+(ro?"":""); inp.rows=1;
+      inp.value=curChField(ch.chId,f); inp.readOnly=ro;
+      if(!ro){
+        inp.dataset.k=fKey(ch.chId,"__ch__",f);
+        const orig=origChField(ch.chId,f);
+        inp.addEventListener("input",()=>{
+          if(inp.value===orig){ delete edits[inp.dataset.k]; inp.classList.remove("changed"); }
+          else { edits[inp.dataset.k]=inp.value; inp.classList.add("changed"); }
+          updateDirty();
+        });
+      }
+      cgrid.appendChild(lab); cgrid.appendChild(inp);
+    });
+    chBody.appendChild(cgrid);
+
+    // 节
+    ch.sections.forEach(sec=>{
+      if(pendingSectionDeletes.has(ch.chId+"|"+sec.secId)) return; // 已标记删除的节不再渲染
+      if(onlyChg && !chg.has(fKey(ch.chId,sec.secId,"字数")) && !chg.has(dKey(ch.chId,sec.secId,0))) {
+        // 仅看已改：若整节无改动则跳过（粗略：检查该节相关 key）
+        const anyChg = Object.keys(edits).some(k=>{const p=k.split("|");return p[1]===ch.chId&&p[2]===sec.secId;})
+          || pendingAdds.some(a=>a.ch===ch.chId&&a.sec===sec.secId)
+          || [...pendingDeletes].some(k=>{const p=k.split("|");return p[1]===ch.chId&&p[2]===sec.secId;});
+        if(!anyChg) return;
+      }
+      const sfFound = SECTION_FIELDS.concat([DI_FIELD]).filter(f=>sec.fields_found.includes(f)).length;
+      const secCard=ce("div"); secCard.className="section";
+      const secHead=ce("div"); secHead.className="sec-head";
+      const secKey=ch.chId+"|"+sec.secId;
+      const dispSecTitle=(sectionTitles[secKey]!==undefined)?sectionTitles[secKey]:(sec.title||sec.secId);
+      secHead.innerHTML=`<span class="tw">▾</span>
+        <input class="sectitle-input" value="${esc(dispSecTitle)}" data-sec="${esc(secKey)}" ${ro?'readonly':''}>
+        <span class="secsub">${esc(sec.secId)}</span>
+        <span class="pill ${sfFound===(SECTION_FIELDS.length+1)?'ok':'bad'}">字段 ${sfFound}/${SECTION_FIELDS.length+1}</span>`;
+      const secTitleInput=secHead.querySelector('.sectitle-input');
+      if(secTitleInput && !ro){
+        secTitleInput.addEventListener('click',e=>e.stopPropagation());
+        secTitleInput.oninput=()=>{
+          const v=secTitleInput.value, orig=sec.title||sec.secId;
+          if(v===orig) delete sectionTitles[secKey];
+          else sectionTitles[secKey]=v;
+          updateDirty();
+        };
+      }
+      // 节级删除：与删章一致仅标记、保存后生效；后续节号自动前移
+      if(!ro){
+        const sctrls=ce("span"); sctrls.className="sec-ctrls";
+        const sdel=ce("button"); sdel.className="sec-del"; sdel.textContent="删除节";
+        sdel.title="删除本节（含其必含数据项），保存后生效；后续节号自动前移";
+        sdel.onclick=(e)=>{ e.stopPropagation(); pendingSectionDeletes.add(ch.chId+"|"+sec.secId); updateDirty(); render(); };
+        sctrls.appendChild(sdel); secHead.appendChild(sctrls);
+      }
+      secHead.onclick=()=>secCard.classList.toggle("collapsed");
+      secCard.appendChild(secHead);
+
+      const secBody=ce("div"); secBody.className="sec-body";
+      const sgrid=ce("div"); sgrid.className="secfields";
+      SECTION_FIELDS.forEach(f=>{
+        const lab=ce("div"); lab.className="cfield-label";
+        const has=sec.fields_found.includes(f);
+        lab.innerHTML=`${f} ${has?'':'<span class="miss-x">✗</span>'}`;
+        const inp=ce("textarea"); inp.className="sinput"+(has?"":" miss"); inp.rows=1;
+        inp.value=curSecField(ch.chId,sec.secId,f); inp.readOnly=ro;
+        if(!ro){
+          inp.dataset.k=fKey(ch.chId,sec.secId,f);
+          const orig=origSecField(ch.chId,sec.secId,f);
+          inp.addEventListener("input",()=>{
+            if(inp.value===orig){ delete edits[inp.dataset.k]; inp.classList.remove("changed"); }
+            else { edits[inp.dataset.k]=inp.value; inp.classList.add("changed"); }
+            updateDirty();
+          });
+        }
+        sgrid.appendChild(lab); sgrid.appendChild(inp);
+      });
+      secBody.appendChild(sgrid);
+
+      // 必含数据项子列表 + 就地格式说明
+      const hk=hintKey(ch.chId,sec.secId);
+      const diTitle=ce("div"); diTitle.className="di-title";
+      diTitle.innerHTML=`必含数据项 <span class="cnt" id="cnt-${ch.chId}-${sec.secId}"></span>`;
+      const help=ce("button"); help.className="di-help"+(openHints.has(hk)?" on":"");
+      help.textContent=openHints.has(hk)?"收起说明":"格式说明";
+      const fmt=ce("div"); fmt.className="di-format"+(openHints.has(hk)?" show":""); fmt.innerHTML=DI_GUIDE_HTML;
+      help.onclick=()=>{
+        if(openHints.has(hk)) openHints.delete(hk); else openHints.add(hk);
+        const on=openHints.has(hk);
+        fmt.classList.toggle("show",on); help.classList.toggle("on",on);
+        help.textContent=on?"收起说明":"格式说明";
+      };
+      diTitle.appendChild(help);
+      secBody.appendChild(diTitle); secBody.appendChild(fmt);
+      const dlist=ce("div"); dlist.className="dilist"; dlist.id="di-"+ch.chId+"-"+sec.secId;
+      renderDataItems(dlist, ch.chId, sec.secId, ro);
+      secBody.appendChild(dlist);
+
+      const addBtn=ce("button"); addBtn.className="add-di"; addBtn.textContent="＋ 新增必含数据项";
+      addBtn.onclick=()=>{
+        const text="[D][数·单点·片区] 指标名称（单位，期次，来源口径）";
+        const a={ch:ch.chId, sec:sec.secId, text};
+        openHints.add(hk);
+        pendingAdds.push(a); updateDirty(); render();
+        const list=document.getElementById("di-"+ch.chId+"-"+sec.secId);
+        if(list){ const ins=list.querySelectorAll(".di-input"); const last=ins[ins.length-1];
+                  if(last){ last.focus(); last.select(); } }
+      };
+      if(!ro) secBody.appendChild(addBtn);
+
+      secCard.appendChild(secBody);
+      chBody.appendChild(secCard);
+      shown++;
+    });
+
+    chCard.appendChild(chBody);
+    main.appendChild(chCard);
+  });
+  $("#stat").textContent = `显示 ${shown} / ${total} 节`;
+}
+
+function renderDataItems(dlist, ch, sec, ro){
+  dlist.innerHTML="";
+  // 原始数据项（跳过已删）
+  const orig = origSecDataItems(ch, sec);
+  orig.forEach(di=>{
+    const k=dKey(ch,sec,di.idx);
+    if(pendingDeletes.has(k)) return;
+    dlist.appendChild(makeDiRow(ch,sec,di.idx,curDataItemText(ch,sec,di.idx),ro,false));
+  });
+  // 新增
+  pendingAdds.filter(a=>a.ch===ch&&a.sec===sec).forEach(a=>{
+    dlist.appendChild(makeDiRow(ch,sec,null,a.text,ro,true,a));
+  });
+  // 计数 + F-14 汇总
+  const rows=[...dlist.querySelectorAll(".di-row")];
+  const bad=rows.filter(r=>r.classList.contains("bad")).length;
+  const cnt=document.getElementById("cnt-"+ch+"-"+sec);
+  if(cnt) cnt.innerHTML=`<span style="color:${bad?'var(--red)':'var(--green)'}">${rows.length} 项${bad?' · '+bad+' 项待修正':''}</span>`;
+}
+
+function origSecDataItems(ch, sec){
+  const c=S.chapters.find(x=>x.chId===ch); if(!c) return [];
+  const s=c.sections.find(x=>x.secId===sec); if(!s) return [];
+  return s.dataItems||[];
+}
+
+function makeDiRow(ch, sec, idx, text, ro, isNew, addObj){
+  const row=ce("div"); row.className="di-row";
+  const v=validateDI(text);
+  if(!v.ok) row.classList.add("bad");
+  const changedKey = isNew ? null : dKey(ch,sec,idx);
+  if(changedKey && (changedKey in edits) && edits[changedKey]!==(origDataItem(ch,sec,idx)||{text:""}).text)
+    row.classList.add("changed");
+  const tagCls = v.tag ? v.tag : "NA";
+  const tagTxt = v.tag ? ("["+v.tag+"]") : "??";
+  const tag=ce("span"); tag.className="tag "+tagCls; tag.textContent=tagTxt;
+  const inp=ce("textarea"); inp.className="di-input"; inp.rows=1; inp.value=text; inp.readOnly=ro;
+  inp.placeholder="按格式说明填写：指标名（单位，期次，来源口径）";
+  inp.title="格式：[D][类型·窗口·地域] 指标名（单位，期次，来源口径）";
+  const refresh=()=>{
+    const val=inp.value; const vr=validateDI(val);
+    row.classList.toggle("bad", !vr.ok);
+    tag.className="tag "+(vr.tag?vr.tag:"NA"); tag.textContent=vr.tag?("["+vr.tag+"]"):"??";
+    let err=row.querySelector(".di-err");
+    if(!vr.ok){ if(!err){err=ce("div");err.className="di-err";row.appendChild(err);} err.textContent="⚠ "+vr.errors.join("；"); }
+    else if(err){ err.remove(); }
+    // 更新计数
+    const dlist=inp.closest(".dilist"); if(dlist){
+      const rows=[...dlist.querySelectorAll(".di-row")];
+      const bad=rows.filter(r=>r.classList.contains("bad")).length;
+      const cnt=document.getElementById("cnt-"+ch+"-"+sec);
+      if(cnt) cnt.innerHTML=`<span style="color:${bad?'var(--red)':'var(--green)'}">${rows.length} 项${bad?' · '+bad+' 项待修正':''}</span>`;
+    }
+  };
+  if(!ro){
+    inp.addEventListener("input",()=>{
+      if(isNew){ addObj.text=inp.value; }
+      else {
+        const k=dKey(ch,sec,idx); const orig=(origDataItem(ch,sec,idx)||{text:""}).text;
+        if(inp.value===orig){ delete edits[k]; row.classList.remove("changed"); }
+        else { edits[k]=inp.value; row.classList.add("changed"); }
+      }
+      refresh(); updateDirty();
+    });
+  }
+  const del=ce("button"); del.className="di-del"; del.textContent="✕"; del.title="删除该数据项";
+  del.onclick=()=>{
+    if(isNew){ pendingAdds=pendingAdds.filter(a=>a!==addObj); }
+    else { pendingDeletes.add(dKey(ch,sec,idx)); }
+    updateDirty(); render();
+  };
+  row.appendChild(tag); row.appendChild(inp); row.appendChild(del);
+  if(v.errors.length && !ro){ const err=ce("div"); err.className="di-err"; err.textContent="⚠ "+v.errors.join("；"); row.appendChild(err); }
+  return row;
+}
+
+// ---- payload / diff ----
+function buildPayload(){
+  const pe=[];
+  Object.keys(edits).forEach(k=>{
+    const p=k.split("|"); // [t, ch, sec, field]
+    if(p[0]==="f"){
+      if(p[2]==="__ch__") pe.push({kind:"chapter_field", ch:p[1], field:p[3], value:edits[k]});
+      else pe.push({kind:"section_field", ch:p[1], sec:p[2], field:p[3], value:edits[k]});
+    } else if(p[0]==="d"){
+      pe.push({kind:"data_item", ch:p[1], sec:p[2], itemIndex:parseInt(p[3],10), text:edits[k]});
+    }
+  });
+  const adds=pendingAdds.map(a=>({ch:a.ch, sec:a.sec, text:a.text}));
+  const deletes=[...pendingDeletes].map(k=>{const p=k.split("|");return {ch:p[1],sec:p[2],itemIndex:parseInt(p[3],10)};});
+  const chapterOrderOut = chapterOrder.filter(id=>!chapterDeletes.has(id));
+  const chapterAdds = pendingNewChapters.map(nc=>({title:nc.title}));
+  const chapterDeletesOut = [...chapterDeletes];
+  const sectionDeletes = [...pendingSectionDeletes].map(k=>{const p=k.split("|");return {ch:p[0],sec:p[1]};});
+  return { name:S.name, mtime:S.mtime, edits:pe, adds, deletes,
+           chapterOrder:chapterOrderOut, chapterAdds, chapterDeletes:chapterDeletesOut, chapterTitles:{...chapterTitles},
+           sectionDeletes, sectionTitles:{...sectionTitles},
+           normalize:$("#normChk").checked||$("#normChk2").checked };
+}
+function buildDiff(){
+  const lines=[];
+  Object.keys(edits).forEach(k=>{
+    const p=k.split("|");
+    let label, oldv;
+    if(p[0]==="f"){
+      if(p[2]==="__ch__"){ label="章字段 "+p[1]+" / "+p[3]; oldv=origChField(p[1],p[3]); }
+      else { label="节字段 "+p[1]+" / "+p[2]+" / "+p[3]; oldv=origSecField(p[1],p[2],p[3]); }
+    } else { label="数据项 "+p[1]+" / "+p[2]+" #"+p[3]; oldv=(origDataItem(p[1],p[2],parseInt(p[3],10))||{text:""}).text; }
+    lines.push({label, old:oldv, new:edits[k]});
+  });
+  pendingAdds.forEach(a=>lines.push({label:"新增数据项 "+a.ch+" / "+a.sec, old:"—", new:a.text}));
+  [...pendingDeletes].forEach(k=>{const p=k.split("|");lines.push({label:"删除数据项 "+p[1]+" / "+p[2]+" #"+p[3], old:(origDataItem(p[1],p[2],parseInt(p[3],10))||{text:""}).text, new:"× 删除"});});
+  pendingNewChapters.forEach(nc=>lines.push({label:"新增章", old:"—", new:nc.title}));
+  chapterDeletes.forEach(id=>lines.push({label:"删除章 "+id, old:id, new:"× 删除"}));
+  [...pendingSectionDeletes].forEach(k=>{
+    const p=k.split("|");
+    const origSec=((S.chapters.find(c=>c.chId===p[0])||{}).sections||[]).find(s=>s.secId===p[1]);
+    lines.push({label:"删除节 "+p[0]+" / "+p[1], old:(origSec&&origSec.title)||p[1], new:"× 删除（后续节号前移）"});
+  });
+  Object.keys(chapterTitles).forEach(cid=>{
+    const orig=(S.chapters.find(c=>c.chId===cid)||{}).title||cid;
+    lines.push({label:"章标题改名 "+cid, old:orig, new:chapterTitles[cid]});
+  });
+  Object.keys(sectionTitles).forEach(k=>{
+    const p=k.split("|");
+    const origSec=((S.chapters.find(c=>c.chId===p[0])||{}).sections||[]).find(s=>s.secId===p[1]);
+    lines.push({label:"节标题改名 "+k, old:(origSec&&origSec.title)||p[1], new:sectionTitles[k]});
+  });
+  if(chapterOrder.join("|")!==S.chapters.map(c=>c.chId).join("|"))
+    lines.push({label:"章顺序调整", old:S.chapters.map(c=>c.chId).join(" → "), new:chapterOrder.join(" → ")});
+  return lines;
+}
+function showDiff(){
+  const diff=buildDiff();
+  const body=$("#diffBody"); body.innerHTML="";
+  if(!diff.length){ body.innerHTML='<div class="diffrow">无改动</div>'; }
+  diff.forEach(d=>{
+    const row=ce("div"); row.className="diffrow";
+    row.innerHTML=`<b>${esc(d.label)}</b>\n<span class="old">- ${esc(d.old)}</span>\n<span class="new">+ ${esc(d.new)}</span>`;
+    body.appendChild(row);
+  });
+  $("#normWarn").style.display = ($("#normChk").checked||$("#normChk2").checked) ? "block" : "none";
+}
+
+async function doSave(){
+  const payload=buildPayload();
+  if(!payload.edits.length && !payload.adds.length && !payload.deletes.length
+     && !payload.chapterAdds.length && !payload.chapterDeletes.length
+     && !payload.sectionDeletes.length
+     && !Object.keys(payload.chapterTitles).length
+     && !Object.keys(payload.sectionTitles).length
+     && payload.chapterOrder.join("|")===S.chapters.map(c=>c.chId).join("|")){
+    toast("没有改动",""); return;
+  }
+  $("#saveModal").classList.remove("show");
+  const r=await fetch(API+"/api/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const res=await r.json();
+  if(r.status===409){ toast("文件已被外部修改，请重新加载再保存","err"); selectFile(S.name); return; }
+  if(r.status===200 && res.ok){
+    let msg="已写入 · 备份："+res.backup.split("/").pop();
+    if(res.normalized) msg+=" · 已统一规范格式";
+    toast(msg,"ok");
+    const c=res.checks||{};
+    if(c.fcheck){
+      const adv=(c.fcheck.advisories||[]).length, hard=(c.fcheck.issues||[]).length;
+      if(c.fcheck.pass && adv) toast("已按你的确认保存 · "+adv+" 项与原先规定不一致（仅作提示）","ok");
+      else toast("规格自检："+(c.fcheck.pass?"PASS":"FAIL")+(hard?(" · "+hard+" 项"):""), c.fcheck.pass?"ok":"err");
+    }
+    if(c.ccheck) toast("合规校验："+(c.ccheck.passed?"PASS":"FAIL")+"（单据已同步"+(res.return_file?(" · "+res.return_file):"")+"）", c.ccheck.passed?"ok":"err");
+    selectFile(S.name);
+  } else {
+    toast("保存失败："+(res.error||r.status),"err");
+  }
+}
+
+async function doValidate(){
+  const r=await fetch(API+"/api/validate?name="+encodeURIComponent(S.name));
+  const res=await r.json(); validResult=res;
+  const body=$("#validBody"); body.innerHTML="";
+  if(res.fcheck){
+    const h=ce("div"); h.className="vrow"; h.style.color="var(--accent2)";
+    h.textContent="【规格自检 F-01~F-16】"+(res.fcheck.pass?"✓ PASS":"✗ FAIL")+((res.fcheck.advisories||[]).length?"（与原先规定不一致仅作提示，已按用户改动生效）":"");
+    body.appendChild(h);
+    (res.fcheck.issues||[]).forEach(it=>{ const v=ce("div"); v.className="vrow err"; v.textContent="• "+it; body.appendChild(v); });
+    (res.fcheck.advisories||[]).forEach(it=>{ const v=ce("div"); v.className="vrow ok"; v.textContent="• "+it; body.appendChild(v); });
+    if(!(res.fcheck.issues||[]).length && !(res.fcheck.advisories||[]).length){ const v=ce("div"); v.className="vrow ok"; v.textContent="• 全部通过"; body.appendChild(v); }
+  }
+  if(res.ccheck){
+    const h=ce("div"); h.className="vrow"; h.style.color="var(--accent2)";
+    h.textContent="【合规校验 C-stage】"+(res.ccheck.passed?"✓ PASS":"✗ FAIL")+" (exit "+(res.ccheck.exit??"-")+")";
+    body.appendChild(h);
+    (res.ccheck.output||"").split("\n").slice(0,40).forEach(ln=>{ if(!ln.trim())return; const v=ce("div"); v.className="vrow"+(res.ccheck.passed?" ok":" err"); v.textContent=ln; body.appendChild(v); });
+  }
+  $("#validModal").classList.add("show");
+}
+
+// ---- 事件 ----
+$("#saveBtn").onclick=()=>{ showDiff(); $("#saveModal").classList.add("show"); };
+$("#confirmSave").onclick=doSave;
+$("#cancelSave").onclick=()=>$("#saveModal").classList.remove("show");
+$("#validateBtn").onclick=doValidate;
+$("#addChapterBtn").onclick=()=>{
+  const tempId="__new_"+pendingNewChapters.length;
+  pendingNewChapters.push({tempId, title:"新章节"});
+  updateDirty(); render();
+};
+$("#closeValid").onclick=()=>$("#validModal").classList.remove("show");
+$("#normChk").addEventListener("change",()=>{ $("#normChk2").checked=$("#normChk").checked; });
+$("#normChk2").addEventListener("change",()=>{ $("#normChk").checked=$("#normChk2").checked; });
+$("#search").addEventListener("input",render);
+$("#onlyChanged").addEventListener("change",render);
+document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){ e.preventDefault(); if(!$("#saveBtn").disabled){ showDiff(); $("#saveModal").classList.add("show"); } }
+});
+
+loadFiles();
+</script>
+</body>
+</html>

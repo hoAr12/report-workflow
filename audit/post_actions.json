@@ -1,0 +1,19 @@
+[
+  {
+    "id": "audit_editor",
+    "trigger": "phase_end_REVIEW",
+    "type": "launch_service",
+    "description": "REVIEW 阶段首章 REVIEW 落盘后，由大脑 C6' 钩子调通用 launcher 调起只读审阅器 review-viewer，供用户浏览器按「章节 × 层级 × 严重度」查看审出的问题与裁决。只读查看器，不回写 REVIEW 裁决、不替代 EXPORT_DONE 人工 checkpoint。四工具统一入口，调起主体/自检/状态/输出契约见 brain/references/cross_skill_contracts.md §七。",
+    "command": "python3 -u {skill_root}/brain/scripts/launch_tool.py --tool review --case {case_id} --json",
+    "port": 8792,
+    "port_policy": "server_side_probe: 8792 占用则顺延 8793、8794… 取首个空闲端口；launcher 从 server 启动首行解析实际监听端口写 STATE.tools.audit_editor.url/port，C6' 回报地址须取实际端口，不得写死 8792",
+    "background": false,
+    "idempotent": true,
+    "idempotent_policy": "always_restart: 只读查看器无写回路、重启零成本；每次调起先终止本案例旧实例再起新并深自检，专治「进程在但文件 IO 失效」的僵尸态",
+    "record_to": "tools.audit_editor",
+    "readonly": true,
+    "launcher": "{skill_root}/brain/scripts/launch_tool.py",
+    "launcher_output": "JSON（--json）：action/case_id/tool/url/port/pid/health/checked_files/killed_pids/state_written；C6' 读 url 回报用户、读 health=deep_ok 作调起成功凭证",
+    "no_review_version": "不传单值 --review-version：多章返工后终稿版本逐章分叉，单一全局版本会误标；逐章终稿版本以各 REVIEW 的「审核对象」声明为准，viewer 扫目录取最新仅作锚定注入"
+  }
+]

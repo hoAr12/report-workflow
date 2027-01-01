@@ -1,0 +1,17 @@
+[
+  {
+    "id": "framework_editor",
+    "trigger": "phase_end_FRAMEWORK",
+    "type": "launch_service",
+    "description": "框架设计整体完成（B6 用户确认后）由大脑 B6' 钩子调通用 launcher 调起框架编辑器，供用户在浏览器审阅/修改章节大纲与数据项。四工具统一入口，调起主体/自检/状态/输出契约见 brain/references/cross_skill_contracts.md §七。sub-agent 不再自起编辑器，编辑器调起统一归大脑钩子。",
+    "command": "python3 -u {skill_root}/brain/scripts/launch_tool.py --tool framework --case {case_id} --json",
+    "port": 8789,
+    "port_policy": "server_side_probe: 8789 占用则跳过 8790（②保留端口）顺延取首个空闲端口；launcher 从 server 启动首行解析实际端口写 STATE.tools.framework_editor.url/port，回报地址须取实际端口，不得写死 8789",
+    "background": false,
+    "idempotent": true,
+    "idempotent_policy": "reuse_if_healthy: 现有实例深自检（health + /api/files + /api/file）通过则复用，不打断用户未保存输入；不健康才重启",
+    "record_to": "tools.framework_editor",
+    "launcher": "{skill_root}/brain/scripts/launch_tool.py",
+    "launcher_output": "JSON（--json）：action/case_id/tool/url/port/pid/health/checked_files/killed_pids/state_written；B6' 读 url 回报、读 health=deep_ok 作调起成功凭证"
+  }
+]

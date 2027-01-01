@@ -1,0 +1,17 @@
+[
+  {
+    "id": "fact_editor",
+    "trigger": "phase_end_FACT",
+    "type": "launch_service",
+    "description": "数据搜集整体完成（或首章 fact 落盘后幂等）后，由大脑 C2' 钩子调通用 launcher 调起事实包编辑器，供用户浏览器抽检各章事实包、补来源链接、修正错值。四工具统一入口，调起主体/自检/状态/输出契约见 brain/references/cross_skill_contracts.md §七。",
+    "command": "python3 -u {skill_root}/brain/scripts/launch_tool.py --tool fact --case {case_id} --json",
+    "port": 8790,
+    "port_policy": "server_side_probe: 8790 占用则顺延取首个空闲端口；launcher 从启动首行解析实际端口写 STATE.tools.fact_editor.url/port，回报地址须取实际端口，不得写死 8790",
+    "background": false,
+    "idempotent": true,
+    "idempotent_policy": "reuse_if_healthy: 现有实例深自检（health + /api/files + /api/file）通过则复用，不打断用户未保存输入；不健康才重启",
+    "record_to": "tools.fact_editor",
+    "launcher": "{skill_root}/brain/scripts/launch_tool.py",
+    "launcher_output": "JSON（--json）：action/case_id/tool/url/port/pid/health/checked_files/killed_pids/state_written；C2' 读 url 回报、读 health=deep_ok 作调起成功凭证"
+  }
+]

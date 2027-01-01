@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>④ 审核输出 · 只读审阅器</title>
+<style>
+  :root {
+    --bg: #F7F8FA;
+    --surface: #FFFFFF;
+    --border: #E5E7EB;
+    --border-soft: #F0F1F3;
+    --text: #1F2329;
+    --muted: #6B7280;
+    --faint: #9CA3AF;
+    --amber: #F59E08;
+    --amber-soft: #FFFBEB;
+    --amber-text: #B45309;
+    --red: #DC2626;
+    --red-soft: #FEF2F2;
+    --green: #16A34A;
+    --green-soft: #F0FDF4;
+    --blue: #2563EB;
+    --blue-soft: #EFF6FF;
+    --mono: "JetBrains Mono", "SFMono-Regular", Consolas, Menlo, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.6; }
+  button, input, select { font-family: inherit; font-size: 13px; }
+  .topbar { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .brand { font-size: 15px; font-weight: 650; letter-spacing: .2px; white-space: nowrap; }
+  .badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 6px; background: var(--amber-soft); color: var(--amber-text); border: 1px solid #FDE68A; font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .6px; vertical-align: 2px; }
+  .meta { color: var(--muted); font-size: 12px; font-family: var(--mono); flex: 1; min-width: 220px; }
+  .meta .ok { color: var(--green); }
+  .meta .bad { color: var(--red); font-weight: 600; }
+  .btn { padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
+  .btn:hover { border-color: var(--amber); color: var(--amber-text); }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 20px 24px 48px; }
+  .banner { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); margin-bottom: 16px; }
+  .banner.pass { background: var(--green-soft); border-color: #BBF7D0; }
+  .banner.fail { background: var(--red-soft); border-color: #FECACA; }
+  .verdict { font-family: var(--mono); font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+  .banner.pass .verdict { color: var(--green); }
+  .banner.fail .verdict { color: var(--red); }
+  .banner.unknown .verdict { color: var(--muted); }
+  .banner .basis { color: var(--text); font-size: 13px; flex: 1; }
+  .banner .chapter { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .banner-main { display: flex; align-items: center; gap: 14px; width: 100%; }
+  .basis-fold { margin: -6px 0 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  .basis-fold summary { cursor: pointer; padding: 8px 14px; font-size: 12px; color: var(--muted); user-select: none; }
+  .basis-fold summary:hover { color: var(--amber-text); }
+  .basis-fold .process { padding: 0 14px 12px; font-size: 12px; color: #374151; white-space: pre-wrap; word-break: break-word; line-height: 1.75; max-height: 320px; overflow: auto; }
+  .revcard { padding: 14px 16px; border-bottom: 1px solid var(--border-soft); }
+  .revcard h3 { font-size: 13px; margin: 0 0 10px; }
+  .revcard table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .revcard th, .revcard td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; vertical-align: top; word-break: break-word; }
+  .revcard th { background: var(--bg); color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .revcard .st-done { color: var(--green); font-weight: 600; }
+  .revcard .st-left { color: var(--amber-text); font-weight: 600; }
+  .gloss { font-size: 11px; color: var(--muted); background: var(--amber-soft); border: 1px solid #FDE68A; border-radius: 4px; padding: 0 4px; margin-left: 3px; cursor: help; }
+  .human-note { font-size: 11.5px; color: var(--amber-text); background: var(--amber-soft); border-radius: 5px; padding: 3px 7px; margin-bottom: 7px; }
+  .advice { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; padding: 11px 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); margin-bottom: 16px; }
+  .advice.block { background: var(--red-soft); border-color: #FECACA; }
+  .advice.none { background: var(--bg); }
+  .advice-title { font-size: 11px; font-weight: 650; color: var(--muted); font-family: var(--mono); white-space: nowrap; padding-top: 7px; letter-spacing: .3px; }
+  .advice-body { font-size: 12.5px; color: var(--muted); padding-top: 5px; }
+  .advice-item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 11px; min-width: 116px; }
+  .advice-item .k { display: block; font-size: 10.5px; color: var(--muted); }
+  .advice-item .v { display: block; font-size: 12.5px; font-weight: 650; font-family: var(--mono); }
+  .advice-item .v.warn { color: var(--red); }
+  .advice-note { width: 100%; font-size: 12px; color: var(--text); }
+  .advice-note.incomplete { color: var(--red); }
+  .chips { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .chip { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; min-width: 120px; }
+  .chip .k { color: var(--muted); font-size: 11px; }
+  .chip .v { font-size: 18px; font-weight: 650; font-family: var(--mono); }
+  .chip .v.warn { color: var(--red); }
+  .layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .sidebar { padding: 14px; position: sticky; top: 16px; }
+  .panel-title { font-size: 12px; font-weight: 650; color: var(--muted); letter-spacing: .4px; margin: 0 0 10px; }
+  .file-item { display: block; width: 100%; text-align: left; padding: 9px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; margin-bottom: 4px; }
+  .file-item:hover { background: var(--bg); }
+  .file-item.active { background: var(--amber-soft); border-color: #FDE68A; }
+  .file-item .name { font-family: var(--mono); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-item .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .vpass { color: var(--green); font-weight: 650; }
+  .vfail { color: var(--red); font-weight: 650; }
+  .main { min-width: 0; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--border-soft); }
+  .toolbar select, .toolbar input { padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+  .toolbar input { flex: 1; min-width: 140px; }
+  .toolbar .hint { color: var(--faint); font-size: 11px; margin-left: auto; font-family: var(--mono); }
+  .cross { padding: 14px 16px; border-bottom: 1px solid var(--border-soft); }
+  .cross h3 { font-size: 13px; margin: 0 0 10px; }
+  .cross-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .cross-col { background: var(--bg); border: 1px solid var(--border-soft); border-radius: 9px; padding: 10px 12px; min-height: 76px; }
+  .cross-col .h { font-size: 11px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  .cross-col ul { margin: 0; padding-left: 16px; font-size: 12px; }
+  .cross-col li { margin-bottom: 4px; word-break: break-word; }
+  .cross-col .empty { color: var(--faint); font-size: 12px; }
+  .cross-note { margin-top: 8px; border-top: 1px dashed var(--border-soft); padding-top: 6px; }
+  .cross-note summary { cursor: pointer; color: var(--muted); font-size: 11px; }
+  .cross-note .note-line { font-size: 11.5px; color: var(--muted); margin-top: 5px; line-height: 1.55; word-break: break-word; }
+  .issues { padding: 6px 14px 16px; }
+  .level-head { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; }
+  .level-head .t { font-size: 13px; font-weight: 650; }
+  .level-head .n { font-family: var(--mono); font-size: 11px; color: var(--muted); background: var(--bg); border: 1px solid var(--border-soft); border-radius: 6px; padding: 1px 7px; }
+  .issue { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: var(--surface); }
+  .issue.blocking { border-left: 3px solid var(--red); }
+  .issue.major { border-left: 3px solid var(--amber); }
+  .issue.minor { border-left: 3px solid var(--blue); }
+  .issue .row1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .issue .id { font-family: var(--mono); font-size: 12px; font-weight: 650; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--border); color: var(--muted); }
+  .tag.sev-阻断 { background: var(--red-soft); color: var(--red); border-color: #FECACA; font-weight: 650; }
+  .tag.sev-需修正 { background: var(--amber-soft); color: var(--amber-text); border-color: #FDE68A; }
+  .tag.sev-提示 { background: var(--blue-soft); color: var(--blue); border-color: #BFDBFE; }
+  .tag.type { background: var(--bg); }
+  .kv { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 4px 10px; font-size: 12.5px; margin-bottom: 8px; }
+  .kv .k { color: var(--muted); }
+  .kv .v { word-break: break-word; }
+  .excerpt { background: var(--bg); border: 1px solid var(--border-soft); border-radius: 8px; padding: 9px 11px; font-size: 12px; color: #374151; white-space: pre-wrap; word-break: break-word; max-height: 160px; overflow: auto; }
+  .excerpt .lbl { display: block; color: var(--faint); font-size: 10.5px; font-family: var(--mono); margin-bottom: 4px; }
+  .empty-state { padding: 46px 20px; text-align: center; color: var(--muted); }
+  .raw { margin: 8px 14px 16px; }
+  .raw summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .raw pre { background: var(--bg); border: 1px solid var(--border-soft); border-radius: 8px; padding: 12px; font-size: 11.5px; font-family: var(--mono); white-space: pre-wrap; max-height: 420px; overflow: auto; }
+  footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 28px; color: var(--faint); font-size: 11.5px; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; }
+    .cross-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">④ 审核输出 · 只读审阅器 <span class="badge">READ ONLY</span></div>
+  <div class="meta" id="meta">正在连接…</div>
+  <button class="btn" id="refreshBtn">刷新文件列表</button>
+</header>
+
+<div class="wrap">
+  <div class="banner unknown" id="banner">
+    <div class="banner-main">
+      <span class="verdict" id="verdictText">—</span>
+      <span class="basis" id="verdictBasis">尚未载入审核产物</span>
+      <span class="chapter" id="chapterText"></span>
+    </div>
+  </div>
+  <details class="basis-fold" id="basisFold" style="display:none">
+    <summary id="basisFoldSummary">展开判定依据全文与核对过程</summary>
+    <div class="process" id="basisProcess"></div>
+  </details>
+
+  <section class="advice none" id="advice"></section>
+  <section class="revcard panel" id="revcard" style="display:none"></section>
+
+  <div class="chips" id="chips"></div>
+
+  <div class="layout">
+    <aside class="panel sidebar">
+      <p class="panel-title">审核产物（04_审核）</p>
+      <div id="fileList"></div>
+      <p class="panel-title" style="margin-top:16px">双层结构</p>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.9">
+        第一层 · 撰写原则合规<br>
+        第二层 2a · 事实与观点检查<br>　（数值层 + 观点层）<br>
+        第二层 2b · 全文一致性
+      </div>
+    </aside>
+
+    <main class="panel main">
+      <div class="toolbar">
+        <select id="levelFilter">
+          <option value="all">全部层级</option>
+          <option value="1">Level-1 原则类</option>
+          <option value="2a">Level-2a 事实与观点类</option>
+          <option value="2b">Level-2b 一致性类</option>
+        </select>
+        <select id="sevFilter">
+          <option value="all">全部严重度</option>
+          <option value="阻断">阻断</option>
+          <option value="需修正">需修正</option>
+          <option value="提示">提示</option>
+        </select>
+        <input id="searchInput" type="text" placeholder="搜索编号 / 位置 / 类型 / 依据条款 / 说明">
+        <span class="hint" id="hint">只读 · 无保存回路</span>
+      </div>
+
+      <section class="cross">
+        <h3>跨章比对摘要</h3>
+        <div class="cross-grid" id="cross"></div>
+      </section>
+
+      <div class="issues" id="issues"></div>
+      <details class="raw">
+        <summary>查看 REVIEW 原文（只读）</summary>
+        <pre id="rawText"></pre>
+      </details>
+    </main>
+  </div>
+</div>
+
+<footer>只读查看器 · 裁决由 ④ 落盘、大脑消费 · 不修改 REVIEW 文件、不替代 EXPORT_DONE 人工 checkpoint</footer>
+
+<script>
+(function () {
+  "use strict";
+  var state = { files: [], current: null, name: "", level: "all", sev: "all", q: "", mtime: 0 };
+  var LEVELS = [
+    { key: "1", label: "Level-1 原则类" },
+    { key: "2a", label: "Level-2a 事实与观点类" },
+    { key: "2b", label: "Level-2b 一致性类" }
+  ];
+  var CROSS = [
+    { key: "ledgerConflicts", label: "台账冲突" },
+    { key: "interChapter", label: "章间矛盾" },
+    { key: "pendingAnchors", label: "待回填锚点" }
+  ];
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function $(id) { return document.getElementById(id); }
+  function api(path) { return fetch(path, { cache: "no-store" }).then(function (r) { return r.json(); }); }
+
+  function loadMeta() {
+    api("/api/health").then(function (h) {
+      $("meta").innerHTML = "case=" + esc(h.case || "-") +
+        " · fw=" + esc(h.injected.frameworkVersion) +
+        " · std=" + esc(h.injected.standardVersion) +
+        " · port=" + esc(h.port) +
+        " · <span class='ok'>readonly=true</span>";
+    }).catch(function () {
+      $("meta").innerHTML = "<span class='bad'>服务未连接</span>";
+    });
+  }
+
+  function renderFiles() {
+    var box = $("fileList");
+    if (!state.files.length) {
+      box.innerHTML = "<div style='color:var(--faint);font-size:12px;padding:8px'>暂无 REVIEW 产物，等待首章落盘</div>";
+      return;
+    }
+    box.innerHTML = state.files.map(function (f) {
+      var vcls = f.verdict === "pass" ? "vpass" : (f.verdict === "fail" ? "vfail" : "");
+      var vtxt = f.verdict === "pass" ? "pass" : (f.verdict === "fail" ? "fail" : "未判定");
+      var anchor = f.anchorMatch === false ? " · <span class='vfail'>锚定不符</span>" : "";
+      return "<button class='file-item " + (f.name === state.name ? "active" : "") + "' data-name='" + esc(f.name) + "'>" +
+        "<span class='name'>" + esc(f.name) + "</span>" +
+        "<span class='sub'><span class='" + vcls + "'>" + vtxt + "</span> · 问题 " +
+        esc(f.issueCount) + " · 阻断 " + esc(f.blockingCount) + anchor + "</span></button>";
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".file-item"), function (btn) {
+      btn.addEventListener("click", function () { loadFile(btn.getAttribute("data-name")); });
+    });
+  }
+
+  function loadFiles(silent) {
+    return api("/api/files").then(function (d) {
+      state.files = d.files || [];
+      renderFiles();
+      if (!state.name && state.files.length) {
+        loadFile(state.files[0].name);
+      } else if (silent && state.name) {
+        var hit = state.files.filter(function (f) { return f.name === state.name; })[0];
+        if (hit && hit.mtime !== state.mtime) { loadFile(state.name); }
+      }
+    }).catch(function () {
+      if (!silent) { $("fileList").innerHTML = "<div style='color:var(--red);font-size:12px'>读取文件列表失败</div>"; }
+    });
+  }
+
+  function loadFile(name) {
+    return api("/api/file?name=" + encodeURIComponent(name)).then(function (d) {
+      if (d.error) { $("issues").innerHTML = "<div class='empty-state'>" + esc(d.error) + "</div>"; return; }
+      state.name = name;
+      state.current = d;
+      state.mtime = d.mtime;
+      renderFiles();
+      render();
+    }).catch(function () {
+      $("issues").innerHTML = "<div class='empty-state'>读取 REVIEW 失败</div>";
+    });
+  }
+
+  function renderBanner(d) {
+    var b = $("banner");
+    b.className = "banner " + (d.verdict === "pass" ? "pass" : (d.verdict === "fail" ? "fail" : "unknown"));
+    $("verdictText").textContent = d.verdict === "pass" ? "PASS" : (d.verdict === "fail" ? "FAIL" : "—");
+    // 首屏只显示一句结论，避免整段核对流水账淹没判定（真实 ch1 判定依据 1367 字）
+    $("verdictBasis").textContent = d.verdictSummary ||
+      (d.verdict === "unknown" ? "产物中未解析到判定" : "（产物未给判定依据）");
+    $("chapterText").textContent = d.chapterId + " · " + (d.target || d.name) +
+      (d.anchorMatch ? " · 锚定一致" : " · 锚定不符");
+    $("chapterText").style.color = d.anchorMatch ? "" : "var(--red)";
+    var fold = $("basisFold");
+    if (d.basisHasProcess) {
+      fold.style.display = "";
+      $("basisFoldSummary").textContent = "展开核对过程与判定依据全文（" +
+        (d.verdictBasis || "").length + " 字，默认收起）";
+      $("basisProcess").textContent = d.verdictDetail || d.verdictBasis || "";
+    } else {
+      fold.style.display = "none";
+    }
+  }
+
+  function renderRevision(d) {
+    var box = $("revcard");
+    var rows = d.revisionTable || [];
+    if (!rows.length) { box.style.display = "none"; box.innerHTML = ""; return; }
+    box.style.display = "";
+    var done = rows.filter(function (r) { return /已修到位|已处理|完成/.test(r[2] || ""); }).length;
+    var html = "<h3>上版问题修正状态（复审专用） · " + done + "/" + rows.length + " 已修到位</h3>" +
+      "<table><thead><tr><th>上版编号</th><th>上版问题</th><th>本轮状态</th><th>核对依据</th></tr></thead><tbody>";
+    rows.forEach(function (r) {
+      var st = r[2] || "";
+      var cls = /已修到位|已处理|完成/.test(st) ? "st-done" : (/遗留|未处理|未完成/.test(st) ? "st-left" : "");
+      html += "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td>" +
+        "<td class='" + cls + "'>" + esc(st) + "</td><td>" + esc(r[3] || "") + "</td></tr>";
+    });
+    box.innerHTML = html + "</tbody></table>";
+  }
+
+  // 编号 → 人话：把说明/依据里的 DP-xxx / Dxx 替换为「指标名（编号）」，降低复查成本
+  function humanize(text, glossary) {
+    var s = String(text == null ? "" : text);
+    if (!glossary) return esc(s);
+    var keys = Object.keys(glossary).sort(function (a, b) { return b.length - a.length; });
+    var out = "", i = 0;
+    while (i < s.length) {
+      var hit = null;
+      for (var k = 0; k < keys.length; k++) {
+        if (s.slice(i, i + keys[k].length) === keys[k]) { hit = keys[k]; break; }
+      }
+      if (hit) {
+        var g = glossary[hit];
+        out += "<span class='gloss' title='" + esc((g.detail || "").replace(/'/g, "")) + "'>" +
+          esc(g.label || hit) + "（" + esc(hit) + "）</span>";
+        i += hit.length;
+      } else {
+        // 逐字符转义，避免整串 esc 破坏已生成的标签
+        out += esc(s[i]);
+        i += 1;
+      }
+    }
+    return out;
+  }
+
+  var ROUTE_TEXT = { write: "③ 内容撰写", collect: "② 数据搜集", framework: "① 框架设计（罕见）" };
+  var SCOPE_TEXT = { patch: "局部修正", rewrite: "整章重写" };
+
+  function renderAdvice(d) {
+    var a = d.reworkAdvice || {};
+    var box = $("advice");
+    if (!a.present || a.isNone) {
+      box.className = "advice none";
+      box.innerHTML = "<span class='advice-title'>重做建议 · REWORK_ADVICE</span>" +
+        "<span class='advice-body'>" +
+        (d.verdict === "fail" ? "本稿判 fail，但未解析到重做建议（请核对产物 §六）" : "本稿 pass，无重做建议") +
+        "</span>";
+      return;
+    }
+    box.className = "advice" + (a.blocker === "true" ? " block" : "");
+    var items = [
+      { label: "建议回退环节", v: ROUTE_TEXT[a.route] || a.route || "-" },
+      { label: "重做程度", v: SCOPE_TEXT[a.scope] || a.scope || "-" },
+      { label: "目标章", v: a.target || "-", warn: !!a.target && a.target !== d.chapterId },
+      { label: "阻断要件", v: a.blocker === "true" ? "true · 需人工裁决" : (a.blocker === "false" ? "false · 可自动路由" : (a.blocker || "-")), warn: a.blocker === "true" }
+    ];
+    var html = "<span class='advice-title'>重做建议 · REWORK_ADVICE</span>";
+    html += items.map(function (i) {
+      return "<span class='advice-item'><span class='k'>" + esc(i.label) + "</span>" +
+        "<span class='v " + (i.warn ? "warn" : "") + "'>" + esc(i.v) + "</span></span>";
+    }).join("");
+    html += "<span class='advice-note" + (a.complete ? "" : " incomplete") + "'>判定依据：" +
+      esc(a.rationale || "-") + (a.complete ? "" : "　（字段不齐，请核对产物 §六）") + "</span>";
+    box.innerHTML = html;
+  }
+
+  function renderChips(d) {
+    var c = d.counts || { levels: {}, severities: {}, total: 0 };
+    var items = [
+      { k: "问题总数", v: c.total, warn: false },
+      { k: "Level-1 原则类", v: (c.levels || {})["1"] || 0, warn: false },
+      { k: "Level-2a 事实与观点类", v: (c.levels || {})["2a"] || 0, warn: false },
+      { k: "Level-2b 一致性类", v: (c.levels || {})["2b"] || 0, warn: false },
+      { k: "阻断（fail 要件）", v: (c.severities || {})["阻断"] || 0, warn: ((c.severities || {})["阻断"] || 0) > 0 }
+    ];
+    $("chips").innerHTML = items.map(function (i) {
+      return "<div class='chip'><div class='k'>" + esc(i.k) + "</div><div class='v " + (i.warn ? "warn" : "") + "'>" + esc(i.v) + "</div></div>";
+    }).join("");
+  }
+
+  function renderCross(d) {
+    var cc = d.crossChapter || {};
+    var notes = d.crossChapterNotes || {};
+    var glossary = d.codeGlossary || {};
+    $("cross").innerHTML = CROSS.map(function (x) {
+      var arr = cc[x.key] || [];
+      var noteArr = notes[x.key] || [];
+      var body = arr.length
+        ? "<ul>" + arr.map(function (s) { return "<li>" + humanize(s, glossary) + "</li>"; }).join("") + "</ul>"
+        : "<div class='empty'>无</div>";
+      if (noteArr.length) {
+        body += "<details class='cross-note'><summary>核对说明（" + noteArr.length + "，默认折叠）</summary>" +
+          noteArr.map(function (s) { return "<div class='note-line'>" + humanize(s, glossary) + "</div>"; }).join("") +
+          "</details>";
+      }
+      return "<div class='cross-col'><div class='h'>" + esc(x.label) + "（" + arr.length + "）</div>" + body + "</div>";
+    }).join("");
+  }
+
+  function issueCard(it, glossary) {
+    var cls = it.severity === "阻断" ? "blocking" : (it.severity === "需修正" ? "major" : "minor");
+    var excerptHtml = it.excerpt
+      ? "<div class='excerpt'><span class='lbl'>对应底稿片段 · " + esc(it.location || "-") +
+        (it.excerptSource === "auto" ? "（自动回查）" : "") + "</span>" + esc(it.excerpt) + "</div>"
+      : "<div class='excerpt'><span class='lbl'>对应底稿片段</span>未附片段</div>";
+    return "<div class='issue " + cls + "'>" +
+      "<div class='row1'>" +
+        "<span class='id'>" + esc(it.id) + "</span>" +
+        "<span class='tag sev-" + esc(it.severity) + "'>" + esc(it.severity) + "</span>" +
+        "<span class='tag type'>" + esc(it.type) + "</span>" +
+        "<span class='tag'>" + esc(it.levelLabel) + "</span>" +
+        "<span class='tag'>位置 " + esc(it.location || "-") + "</span>" +
+      "</div>" +
+      "<div class='kv'>" +
+        "<span class='k'>依据条款</span><span class='v'>" + humanize(it.basis || "-", glossary) + "</span>" +
+        "<span class='k'>说明</span><span class='v'>" + humanize(it.note || "-", glossary) + "</span>" +
+      "</div>" + excerptHtml + "</div>";
+  }
+
+  function renderIssues(d) {
+    var glossary = d.codeGlossary || {};
+    var list = (d.issues || []).filter(function (it) {
+      if (state.level !== "all" && it.level !== state.level) return false;
+      if (state.sev !== "all" && it.severity !== state.sev) return false;
+      if (state.q) {
+        var hay = [it.id, it.location, it.type, it.severity, it.basis, it.note, it.excerpt].join(" ").toLowerCase();
+        if (hay.indexOf(state.q) === -1) return false;
+      }
+      return true;
+    });
+    var order = { "阻断": 0, "需修正": 1, "提示": 2 };
+    var html = "";
+    var shown = 0;
+    LEVELS.forEach(function (lv) {
+      var group = list.filter(function (it) { return it.level === lv.key; })
+        .sort(function (a, b) { return (order[a.severity] == null ? 9 : order[a.severity]) - (order[b.severity] == null ? 9 : order[b.severity]); });
+      if (!group.length) return;
+      shown += group.length;
+      html += "<div class='level-head'><span class='t'>" + esc(lv.label) +
+        "</span><span class='n'>" + group.length + " 条</span></div>" +
+        group.map(function (it) { return issueCard(it, glossary); }).join("");
+    });
+    var others = list.filter(function (it) { return ["1", "2a", "2b"].indexOf(it.level) === -1; });
+    if (others.length) {
+      html += "<div class='level-head'><span class='t'>未分类</span><span class='n'>" + others.length + " 条</span></div>" +
+        others.map(function (it) { return issueCard(it, glossary); }).join("");
+    }
+    if (!shown && !others.length) {
+      html = "<div class='empty-state'>" + (state.level !== "all" || state.sev !== "all" || state.q
+        ? "当前筛选条件下没有问题" : "本层未记录问题（三层均为空）") + "</div>";
+    }
+    $("issues").innerHTML = html;
+    $("hint").textContent = "显示 " + (shown + others.length) + " / " + (d.counts ? d.counts.total : 0) + " 条 · 只读";
+  }
+
+  function render() {
+    var d = state.current;
+    if (!d) return;
+    renderBanner(d);
+    renderRevision(d);
+    renderAdvice(d);
+    renderChips(d);
+    renderCross(d);
+    renderIssues(d);
+    $("rawText").textContent = d.raw || "";
+  }
+
+  $("levelFilter").addEventListener("change", function (e) { state.level = e.target.value; renderIssues(state.current); });
+  $("sevFilter").addEventListener("change", function (e) { state.sev = e.target.value; renderIssues(state.current); });
+  $("searchInput").addEventListener("input", function (e) { state.q = e.target.value.trim().toLowerCase(); renderIssues(state.current); });
+  $("refreshBtn").addEventListener("click", function () { loadFiles(false); });
+
+  loadMeta();
+  loadFiles(false);
+  setInterval(function () { loadFiles(true); }, 20000);
+})();
+</script>
+</body>
+</html>

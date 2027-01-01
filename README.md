@@ -1,0 +1,99 @@
+# 房地产市调报告生成工作流（skill 分发版）
+
+一套自包含的多 skill 工作流：**1 个大脑 + 4 个执行 skill + 1 份领域规则源**。
+大脑（`report-brain`）加载在主 agent 上，负责立项、订立执行标准、派发与验收；四个执行 skill 是零记忆一次性执行体，由大脑逐章派发。
+
+本仓库是「换机测试用」的干净分发副本，**不含**历史案例数据、`cases/`、`.bak-*` 备份、工作区记忆文件与任何本机绝对路径。
+
+## 一、目录结构
+
+```
+report-workflow-skills-dist/
+├── brain/        # 大脑 report-brain：SKILL.md + references/（规格源）+ scripts/（脚本）+ post_actions.json
+├── framework/    # ① 框架设计 report-framework-designer
+├── collect/      # ② 数据搜集
+├── write/        # ③ 报告撰写
+├── audit/        # ④ 审核输出
+├── _shared/      # 领域规则源（只读）：references/（含 section_rules/ 六份）+ scripts/ + LICENSE
+├── .gitignore
+└── README.md
+```
+
+`brain/` 是唯一契约源：`brain/references/` 下 `state_machine.md`、`execution_runbook.md`、`cross_skill_contracts.md`、`standard_schema.md`、`dispatch_protocol.md`、`archive_retro_contracts.md` 为规格源；`brain/scripts/` 下为机判脚本与统一调起器 `launch_tool.py`。
+
+## 二、依赖
+
+- Python 3（仅标准库，无第三方包）。五个 skill 的自检脚本、状态机脚本、五个本地审阅/编辑器均为 stdlib。
+- 五个编辑器默认端口 8789–8793，占用时顺序顺延、不杀占用进程；浏览器打开回报的 URL 即可。
+- 无需 API key / token；仓库内不含任何凭据。
+
+## 三、换机安装
+
+假设克隆到 `~/report-workflow-skills-dist`，安装到用户级 skills 目录：
+
+```bash
+mkdir -p ~/.workbuddy/skills
+cp -R ~/report-workflow-skills-dist/brain \
+      ~/report-workflow-skills-dist/framework \
+      ~/report-workflow-skills-dist/collect \
+      ~/report-workflow-skills-dist/write \
+      ~/report-workflow-skills-dist/audit \
+      ~/report-workflow-skills-dist/_shared \
+      ~/.workbuddy/skills/
+python3 ~/.workbuddy/skills/brain/scripts/check_skill_ready.py --skill-root ~/.workbuddy/skills
+```
+
+要点：
+
+1. **拷实体目录，不要用软链**（宿主是否跟随软链未实测）。
+2. 五个目录 + `_shared` 必须**平级**放在同一层，该层即 `SKILL_ROOT`。
+3. 放完后**新开一个任务窗口**才生效。
+4. `check_skill_ready` 应输出「全部就绪」（硬标准：目录 + SKILL.md + 非空 scripts/ + 非空 references/）。
+
+领域规则源路径 = `{RULES_ROOT}`，默认 `{SKILL_ROOT}/_shared/`，本仓库已内置，换机无需额外配置。
+若要把规则源放到别处，在首次加载时把实际路径写入 `STATE.json.rules_root`。
+
+## 四、启动与验证
+
+新窗口第一条消息，最简：
+
+```
+加载 report-brain，启动新项目。
+```
+
+大脑会自己跑 A1.5 就绪校验、读 runbook、按 7 维度分轮追问。若宿主没按名字匹配到，用路径版：
+
+```
+读取并加载 ~/.workbuddy/skills/brain/SKILL.md，启动新项目。
+```
+
+建议先做一次加载自检，问一句：
+
+```
+你的 skill_root 和 rules_root 分别是什么？四个兄弟 skill 是否齐全？
+```
+
+然后跑一个小项目，先过「立项 → 框架 → 人工确认」，别一上来上真项目。续做在途项目用：
+
+```
+加载 report-brain，续做 cases/{项目ID}
+```
+
+## 五、现行口径速查（避免与旧文档冲突）
+
+| 项 | 现行值 |
+|---|---|
+| 阶段级用户批准门 | 4 处（B6 框架确认、C2c 搜集→撰写、C8-R 撰写→审核、D0 导出前裁决），全部脚本硬拦 |
+| checkpoint 合法值 | 8 个（`INIT_COMPLETE` / `FRAMEWORK_CONFIRMED` / `FACT_CONFIRMED` / `WRITE_CONFIRMED` / `EXPORT_CONFIRMED` / `EXPORT_DONE` / `ARCHIVE_CONFIRMED` / `ARCHIVE_DONE`） |
+| 阶段批准凭证 | `FACT→WRITE` 须 `write_decision.status=="approved"`；`WRITE→REVIEW` 须 `review_decision.status=="approved"` |
+| 章间门 | 每章停等用户放行：`check_chapter_gate.py --stage fact` + `mark-fact-reviewed`；`--stage draft` + `mark-reviewed` |
+| 编辑器自动调起 | 5 个工具统一走 `brain/scripts/launch_tool.py --tool {framework\|fact\|draft\|review\|retro} --case {id} --json`，钩子 B6'/C2'/C3'/C6'/D6' 自动执行，不需用户提出 |
+| STATE 纪律 | phase / checkpoint / 完成凭证只能由 `brain/scripts/state_writer.py` 写，且强制 `--evidence`；大脑不得手改 |
+| 执行粒度 | 逐章循环，同阶段内严禁同轮并行多章 |
+
+## 六、边界与注意
+
+- 本仓库只含 skill 文件与规则源；**不含** `cases/` 历史案例、`lessons/` 跨项目经验、`archive/` 归档索引与 `.workbuddy/memory/`。新机器上是「零经验」起点，经验文档随项目逐份生成。
+- 规则源 `_shared/` 为只读资产，附带原仓库 `LICENSE`；五个 skill 内对规则源的引用遵守「改副本不改源」纪律。
+- 五个编辑器是本地 HTTP 服务，仅在阶段收尾时由钩子调起，`STATE.tools.<键>` 记录运行态；不写完成凭证。
+- 建议先在另一台电脑验证跑通后再把 GitHub 仓库设为 Public。

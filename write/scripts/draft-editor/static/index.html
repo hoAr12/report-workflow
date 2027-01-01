@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>底稿审阅 / 编辑器</title>
+<style>
+  :root{
+    --bg:#0e0e10; --panel:#16161a; --panel2:#1d1d22; --border:#2a2a31;
+    --text:#e6e6ea; --muted:#9a9aa3; --accent:#F59E08; --accent2:#fbbf24;
+    --green:#3fb950; --red:#f85149; --blue:#58a6ff; --amber:#f0a020;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:13px;}
+  header{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--border);
+    padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.3px}
+  header h1 span{color:var(--accent)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{padding:5px 12px;border:1px solid var(--border);background:var(--panel2);
+    color:var(--muted);border-radius:8px;cursor:pointer;font-size:12px;display:flex;align-items:center;gap:6px}
+  .tab.active{color:#fff;border-color:var(--accent);background:#2a2113}
+  .tab .am{font-size:10px;padding:1px 6px;border-radius:6px;background:#3a1d1d;color:var(--red);font-weight:700}
+  .tab .am.ok{background:#10261a;color:var(--green)}
+  .spacer{flex:1}
+  .btn{padding:6px 14px;border-radius:8px;border:1px solid var(--border);
+    background:var(--panel2);color:var(--text);cursor:pointer;font-size:12px}
+  .btn.primary{background:var(--accent);color:#1a1300;border-color:var(--accent);font-weight:600}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .dirty-dot{width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block}
+  .pill{font-size:11px;padding:3px 9px;border-radius:8px;background:var(--panel2);color:var(--muted);
+    border:1px solid var(--border);font-weight:600}
+  .pill.ok{color:var(--green);border-color:#1f3a24}
+  .pill.bad{color:var(--red);border-color:#3a1f1f}
+  .banner{padding:8px 16px;font-size:12px;display:none}
+  .banner.info{background:#16161a;color:var(--muted);border-bottom:1px solid var(--border);display:block}
+  .banner.bad{background:#2a1414;color:var(--red);border-bottom:1px solid var(--red);display:block}
+  .banner.ok{background:#10261a;color:var(--green);border-bottom:1px solid #1f4029;display:block}
+  .banner b{color:var(--accent2)}
+  main{padding:14px 16px;overflow:auto;max-height:calc(100vh - 150px)}
+  .sec{border:1px solid var(--border);border-radius:10px;margin-bottom:14px;overflow:hidden;background:var(--panel)}
+  .sec.collapsed .sec-body{display:none}
+  .sec-head{padding:9px 14px;background:var(--panel2);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;gap:10px;cursor:pointer}
+  .sec-head .tw{color:var(--accent);transition:transform .15s;font-size:11px}
+  .sec.collapsed .tw{transform:rotate(-90deg)}
+  .sec-head .sectitle{font-weight:600;font-size:13px}
+  .sec-head .secsub{color:var(--muted);font-size:11px}
+  .sec-head .ctrls{margin-left:auto;display:flex;gap:5px;align-items:center}
+  .sec-body{padding:10px 14px}
+  .vbadges{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+  .vb{font-size:10px;padding:2px 7px;border-radius:6px;font-weight:700;border:1px solid var(--border)}
+  .vb.ok{color:var(--green);border-color:#1f3a24;background:#10261a}
+  .vb.bad{color:var(--red);border-color:#3a1f1f;background:#2a1414}
+  .vb.na{color:var(--muted)}
+  .vb.c03{color:var(--blue)}
+  label.fld{display:block;color:var(--muted);font-size:12px;margin:8px 0 3px}
+  .sinput{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    font-size:12px;font-family:inherit;padding:6px 8px;border-radius:6px;outline:none;resize:vertical;line-height:1.55}
+  .sinput:hover{border-color:#3a3a44}
+  .sinput:focus{border-color:var(--accent);background:#23232a}
+  .sinput.changed{box-shadow:inset 2px 0 0 var(--accent)}
+  .sinput.miss{background:#3a1d1d}
+  .body-area{min-height:160px;font-size:14px;line-height:1.85}
+  .split{display:flex;gap:14px;align-items:stretch;margin-bottom:8px}
+  .split>div{flex:1;min-width:0}
+  .preview{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;
+    font-size:14px;line-height:1.85;color:var(--text);overflow:auto;height:460px}
+  .preview h1,.preview h2,.preview h3{margin:.4em 0 .3em;line-height:1.3}
+  .preview h3{font-size:15px;color:var(--accent2)}
+  .preview p{margin:.5em 0}
+  .preview table{border-collapse:collapse;width:100%;margin:.7em 0;font-size:14px}
+  .preview th,.preview td{border:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
+  .preview th{background:#26262d;font-weight:600}
+  .preview tr:nth-child(even) td{background:#1b1b21}
+  .preview ul{margin:.4em 0;padding-left:1.2em}
+  .preview li{margin:.2em 0}
+  .preview strong{color:var(--accent2)}
+  .preview code{background:#26262d;padding:1px 5px;border-radius:4px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+  .preview .empty{color:var(--muted);font-style:italic}
+  .body-edit{height:460px;resize:none;font-size:14px;line-height:1.85}
+  .prosehint{font-size:11px;color:var(--muted);margin:2px 0 6px;padding:4px 8px;border-radius:6px;
+    background:#1d1d22;border:1px solid var(--border)}
+  .prosehint.warn{color:var(--amber);border-color:#3a2f12;background:#261f0c}
+  .dp-bad{color:var(--red);font-size:11px;margin-top:4px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal.show{display:flex}
+  .modal-box{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    width:760px;max-width:92vw;max-height:86vh;overflow:auto;padding:18px}
+  .modal-box h3{margin:0 0 10px;font-size:14px}
+  .diffrow{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;padding:5px 8px;
+    border-bottom:1px solid var(--border);white-space:pre-wrap;line-height:1.5}
+  .diffrow .old{color:var(--red)} .diffrow .new{color:var(--green)}
+  .vrow{font-size:12px;padding:5px 8px;border-bottom:1px solid var(--border);line-height:1.5}
+  .vrow.err{color:var(--red)} .vrow.ok{color:var(--green)}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);
+    border:1px solid var(--border);padding:10px 16px;border-radius:10px;font-size:12px;display:none;z-index:60;max-width:80vw}
+  .toast.err{border-color:var(--red);color:var(--red)}
+  .toast.ok{border-color:var(--green);color:var(--green)}
+  .hint{color:var(--muted);font-size:11px;line-height:1.6}
+  .norm-warn{display:none;margin:8px 0;padding:10px 12px;border-radius:8px;
+    background:#2a1414;border:1px solid var(--red);color:var(--red);font-size:12px;line-height:1.5}
+  .norm-warn.show{display:block}
+  .norm-warn b{color:#ff7b72}
+  .toolbar{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--panel);
+    border-bottom:1px solid var(--border);flex-wrap:wrap}
+  .toolbar label{color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>底稿<span>审阅 / 编辑器</span></h1>
+  <div class="tabs" id="tabs"></div>
+  <button class="btn" id="refreshBtn" title="重新扫描 03_底稿/，增量显示新章 tab（不覆盖未保存编辑）">刷新文件列表</button>
+  <div class="spacer"></div>
+  <span id="dirty" class="dirty-dot" style="display:none"></span>
+  <span id="stat" class="pill">—</span>
+  <button class="btn" id="validateBtn">校验 (C-03/04/06/12 + DP)</button>
+  <button class="btn primary" id="saveBtn" disabled>保存 (Ctrl/Cmd+S)</button>
+</header>
+
+<div class="banner info" id="infoBanner">
+  📝 这是底稿 <b>DRAFT_{章ID}_v{N}.md</b> 的可视化审阅载体 —— 它是撰写环节 checkpoint 的<b>审阅载体</b>。
+  每节的正文 / 覆盖率 / 判据 / 关键数字可直接编辑，改完点「保存」(Ctrl/Cmd+S)。保存前自动备份、校验 mtime 冲突、并跑合规检查。
+  <b>编辑器不替代撰写专业判断与人工确认。</b>
+</div>
+<div class="banner" id="banner"></div>
+
+<div class="toolbar">
+  <label><input type="checkbox" id="normChk" /> 统一规范格式（normalize：重写规范字段顺序，不改取值/不删节/不动三元组，有备份可回退）</label>
+  <span id="stat2" style="color:var(--muted);font-size:12px"></span>
+</div>
+
+<main id="main"></main>
+
+<div class="modal" id="saveModal">
+  <div class="modal-box">
+    <h3>保存前 · 改动预览</h3>
+    <div id="diffBody"></div>
+    <label style="display:flex;gap:6px;align-items:center;margin:10px 0;color:var(--accent2);font-size:12px">
+      <input type="checkbox" id="normChk2" /> 统一规范格式（normalize：重写规范字段名 + 固定字段顺序 + 标题；不改取值/不删节/不动三元组，但有备份可回退）
+    </label>
+    <div id="normWarn" class="norm-warn">
+      <b>⚠️ 已开启 normalize：</b>保存后将把本文件<b>所有</b>节重写为规范字段顺序（覆盖率→判据→关键数字）。
+      原排版（尾部空白、非标准间距）会被<b>统一改写</b>，且不可局部撤销（但有自动备份可回滚）。建议仅在需要统一全文件格式时勾选。
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelSave">取消</button>
+      <button class="btn primary" id="confirmSave">确认写入</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="validModal">
+  <div class="modal-box">
+    <h3>合规 / 本地校验结果</h3>
+    <div id="validBody"></div>
+    <div class="modal-actions">
+      <button class="btn primary" id="closeValid">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = "";
+let S = null;                 // 当前文件模型
+let origS = {};               // secId -> 原始字段（比对用）
+let curS = {};                // secId -> 当前字段值
+let validResult = null;
+
+const $ = (s)=>document.querySelector(s);
+const ce = (t)=>document.createElement(t);
+function toast(msg, kind){
+  const t=$("#toast"); t.textContent=msg; t.className="toast "+(kind||""); t.style.display="block";
+  clearTimeout(t._t); t._t=setTimeout(()=>t.style.display="none",4200);
+}
+function esc(s){ return (s||"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+// 本地即时校验
+function covOk(cov){
+  const m=(cov||"").match(/(\d+)\s*\/\s*(\d+)/); if(!m) return false;
+  return parseInt(m[1],10)<=parseInt(m[2],10);
+}
+function verdictOk(v){ return (v||"").trim().length>=5; }
+function keynumsOk(kn){
+  const lines=(kn||"").split("\n").map(x=>x.trim()).filter(x=>x);
+  if(!lines.length) return false;
+  return lines.every(l=>/key\s*=/.test(l)&&/value\s*=/.test(l)&&/unit\s*=/.test(l)&&/caliber\s*=/.test(l));
+}
+// 空块 → na（灰，非硬失败）：权威 C-12 仅查全文件级/回传字段，不要求逐节必填
+function keynumsNa(kn){
+  const lines=(kn||"").split("\n").map(x=>x.trim()).filter(x=>x);
+  return !lines.length;
+}
+
+function updateDirty(){
+  let d=false;
+  if(S) for(const s of S.sections){
+    const o=origS[s.secId]||{}, c=curS[s.secId]||{};
+    if(c.body!==o.body||c.trace!==o.trace||c.coverage!==o.coverage||c.verdict!==o.verdict||c.keynums!==o.keynums) d=true;
+  }
+  $("#dirty").style.display = d?"inline-block":"none";
+  $("#saveBtn").disabled = d ? false : true;
+}
+
+let activeName=null;
+function renderTabs(list){
+  const box=$("#tabs"); box.innerHTML="";
+  if(!list.length){ box.innerHTML='<span class="hint">03_底稿/ 下未找到 DRAFT_{章ID}_v1.md</span>'; return; }
+  list.forEach(f=>{
+    const b=ce("button"); b.className="tab"; b.dataset.name=f.name;
+    const ch=f.chapterId||"";
+    const am = f.anchorMatch ? '<span class="am ok">锚定✓</span>' : '<span class="am">锚定✗</span>';
+    b.innerHTML = (ch||f.name) + am;
+    b.title=f.name+(f.anchorMatch?"（锚定已核对）":"（⚠ 锚定不符，请勿回报此 URL）");
+    if(!f.anchorMatch) b.style.borderColor="var(--red)";
+    if(f.name===activeName) b.classList.add("active");
+    b.onclick=()=>selectFile(f.name);
+    box.appendChild(b);
+  });
+}
+async function loadFiles(){
+  const r=await fetch(API+"/api/files"); const list=await r.json();
+  renderTabs(list);
+  const keep = (activeName && list.some(f=>f.name===activeName)) ? activeName : (list[0]&&list[0].name);
+  if(keep) selectFile(keep);
+}
+// 仅刷新 tab 列表，不重载当前章内容（避免覆盖未保存编辑）；新章 tab 由用户点开
+async function refreshTabs(){
+  const r=await fetch(API+"/api/files"); const list=await r.json();
+  renderTabs(list);
+}
+async function selectFile(name){
+  activeName=name;
+  const r=await fetch(API+"/api/file?name="+encodeURIComponent(name));
+  S=await r.json();
+  origS={}; curS={};
+  S.sections.forEach(s=>{ origS[s.secId]={body:s.body,trace:s.trace,coverage:s.coverage,verdict:s.verdict,keynums:s.keynums};
+    curS[s.secId]={body:s.body,trace:s.trace,coverage:s.coverage,verdict:s.verdict,keynums:s.keynums}; });
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active", b.dataset.name===name));
+  // 锚定 banner
+  const am=S.anchorMatch;
+  const banner=$("#banner");
+  if(am===false){ banner.className="banner bad";
+    banner.innerHTML='⚠ 锚定不符：该端口/文件的三元组（'+esc(S.projectId)+' / '+esc(S.frameworkVersion)+' / '+esc(S.standardVersion)+
+      '）与注入三元组不一致，疑似跨项目串台。<b>请勿回报此 URL</b>，应换端口重启。'; }
+  else { banner.className="banner ok";
+    banner.innerHTML='✓ 锚定已核对：PROJECT_ID='+esc(S.projectId)+' / FRAMEWORK_VERSION='+esc(S.frameworkVersion)+' / STANDARD_VERSION='+esc(S.standardVersion); }
+  $("#stat").textContent = "章 "+S.chapterId+" · "+S.sections.length+" 节 · 锚定"+(am?"✓":"✗");
+  render(); updateDirty();
+}
+
+function vbadge(label, ok, na){
+  const cls = na ? "vb na" : (ok ? "vb ok" : "vb bad");
+  const txt = na ? (label+":—") : (label+":"+(ok?"✓":"✗"));
+  return '<span class="'+cls+'">'+txt+'</span>';
+}
+
+function renderMD(text){
+  const lines=(text||"").split("\n");
+  let html="", i=0;
+  while(i<lines.length){
+    const line=lines[i];
+    // 表格：当前行以 | 起，下一行是分隔行（含 -）
+    if(line.trim().startsWith("|") && i+1<lines.length && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1]) && lines[i+1].includes("-")){
+      const headers=splitRow(line); i+=2;
+      const rows=[];
+      while(i<lines.length && lines[i].trim().startsWith("|")){ rows.push(splitRow(lines[i])); i++; }
+      html+='<table><thead><tr>'+headers.map(h=>'<th>'+inlineMd(esc(h))+'</th>').join('')+'</tr></thead><tbody>';
+      rows.forEach(r=>{ html+='<tr>'+r.map(c=>'<td>'+inlineMd(esc(c))+'</td>').join('')+'</tr>'; });
+      html+='</tbody></table>';
+      continue;
+    }
+    if(/^###\s+/.test(line)){ html+='<h3>'+inlineMd(esc(line.replace(/^###\s+/,'')))+'</h3>'; i++; continue; }
+    if(/^##\s+/.test(line)){ html+='<h2>'+inlineMd(esc(line.replace(/^##\s+/,'')))+'</h2>'; i++; continue; }
+    if(/^#\s+/.test(line)){ html+='<h1>'+inlineMd(esc(line.replace(/^#\s+/,'')))+'</h1>'; i++; continue; }
+    if(/^\s*[-*]\s+/.test(line)){
+      const items=[];
+      while(i<lines.length && /^\s*[-*]\s+/.test(lines[i])){ items.push(lines[i].replace(/^\s*[-*]\s+/,'')); i++; }
+      html+='<ul>'+items.map(it=>'<li>'+inlineMd(esc(it))+'</li>').join('')+'</ul>';
+      continue;
+    }
+    if(line.trim()===""){ i++; continue; }
+    const para=[];
+    while(i<lines.length && lines[i].trim()!=="" && !/^[#|]/.test(lines[i]) && !/^\s*[-*]\s+/.test(lines[i])){ para.push(lines[i]); i++; }
+    html+='<p>'+inlineMd(esc(para.join(" ")))+'</p>';
+  }
+  return html || '<span class="empty">（空）</span>';
+}
+function splitRow(line){ return line.replace(/^\s*\|/,'').replace(/\|\s*$/,'').split('|').map(x=>x.trim()); }
+function inlineMd(s){ return s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>'); }
+
+function render(){
+  if(!S) return;
+  const main=$("#main"); main.innerHTML="";
+  S.sections.forEach(s=>{
+    const c=curS[s.secId]||{};
+    const o=origS[s.secId]||{};
+    const changed = (c.body!==o.body||c.trace!==o.trace||c.coverage!==o.coverage||c.verdict!==o.verdict||c.keynums!==o.keynums);
+    const card=ce("div"); card.className="sec"+(changed?" changed":"");
+    const head=ce("div"); head.className="sec-head";
+    head.innerHTML='<span class="tw">▾</span> <span class="sectitle">'+esc(s.title||s.secId)+'</span>'+
+      '<span class="secsub">'+esc(s.secId)+'</span>';
+    const ctrls=ce("span"); ctrls.className="ctrls";
+    if(changed) ctrls.innerHTML='<span class="vb" style="color:var(--accent2)">已改</span>';
+    head.appendChild(ctrls);
+    head.onclick=()=>card.classList.toggle("collapsed");
+    card.appendChild(head);
+
+    const body=ce("div"); body.className="sec-body";
+    // 校验徽标
+    const vb=ce("div"); vb.className="vbadges";
+    vb.innerHTML = vbadge("C-03标题", s.titleMatch, s.titleMatch===null)
+      + vbadge("C-04覆盖", covOk(c.coverage))
+      + vbadge("C-06判据", verdictOk(c.verdict))
+      + vbadge("C-12关键数", keynumsOk(c.keynums), keynumsNa(c.keynums))
+      + vbadge("DP断链", s.dpBroken.length===0, false)
+      + vbadge("溯源块", s.traceOk, false);
+    body.appendChild(vb);
+    if(s.dpBroken && s.dpBroken.length){
+      const dp=ce("div"); dp.className="dp-bad";
+      dp.textContent="⚠ DP 断链："+s.dpBroken.slice(0,6).join("、")+(s.dpBroken.length>6?(" 等"+s.dpBroken.length+" 处"):"")+"（数据溯源块引用了事实包不存在的 DP）";
+      body.appendChild(dp);
+    }
+
+    // 正文：左编辑 / 右预览
+    const proseHint = /DP-ch\d+-\d+-\d+|S-\d+|C-\d+/.test(c.body)
+      ? '<div class="prosehint warn">⚠ 正文仍含内部编码（DP-/S-/C- 是机器/流程信号，对读者无意义；数据编号移到「数据溯源」块，标准内涵改用自然语言如"依据竞品选取原则"）</div>'
+      : '<div class="prosehint">叙事用来源名（统计局 / 世邦魏理仕…）；禁 DP-/S-/C- 内部编码，标准内涵用自然语言表述</div>';
+    body.insertAdjacentHTML("beforeend", proseHint);
+    const split=ce("div"); split.className="split";
+    const editCol=ce("div");
+    editCol.innerHTML='<label class="fld">正文（Markdown：表格 / 标题 / 列表实时预览；叙事禁用 DP-/S-/C- 内部编码，标准内涵用自然语言）</label>';
+    const ta=ce("textarea"); ta.className="sinput body-edit"+(changed?" changed":""); ta.value=c.body;
+    ta.dataset.sec=s.secId; ta.dataset.fld="body";
+    ta.oninput=()=>{ curS[s.secId].body=ta.value; ta.classList.toggle("changed", ta.value!==o.body); updateDirty(); refreshVb(card,s);
+      const ph=card.querySelector(".prosehint"); if(ph) ph.className=/DP-ch\d+-\d+-\d+|S-\d+|C-\d+/.test(ta.value)?"prosehint warn":"prosehint";
+      const pv=card.querySelector("#prev-"+cssId(s.secId)); if(pv) pv.innerHTML=renderMD(ta.value);
+      if(ta.value!==o.body) card.classList.add("changed"); else card.classList.remove("changed"); };
+    editCol.appendChild(ta);
+    const prevCol=ce("div");
+    prevCol.innerHTML='<label class="fld">实时预览</label><div class="preview" id="prev-'+cssId(s.secId)+'">'+renderMD(c.body)+'</div>';
+    split.appendChild(editCol); split.appendChild(prevCol);
+    body.appendChild(split);
+
+    // 结构化字段
+    body.appendChild(fieldBlock(s.secId,"coverage","覆盖率 M/N（M=数据溯源块实列 DP 数，N=本节 [D] 总数）", o, c, "input", card, s));
+    body.appendChild(fieldBlock(s.secId,"verdict","本节判据（≥5 字：口径 / 年份 / 对比基准）", o, c, "input", card, s));
+    body.appendChild(fieldBlock(s.secId,"keynums","本节关键数字（C-12，跨章台账唯一数据源；每行 - key= ; value= ; unit= ; caliber=）", o, c, "area", card, s));
+    body.appendChild(fieldBlock(s.secId,"trace","数据溯源（每行 - DP-chN-N-NN ; 来源={来源名}（Tier n）；机器断链检测与可追溯）", o, c, "area", card, s));
+
+    card.appendChild(body);
+    main.appendChild(card);
+  });
+  $("#stat2").textContent = "显示 "+S.sections.length+" 节";
+}
+
+function cssId(s){ return (s||"").replace(/[^a-zA-Z0-9_-]/g,"_"); }
+
+function fieldBlock(secId, fld, label, o, c, kind, card, s){
+  const lbl=ce("label"); lbl.className="fld"; lbl.textContent=label;
+  const el=ce(kind==="area"?"textarea":"input");
+  el.className="sinput"+(kind==="area"?"":"")+(c[fld]!==o[fld]?" changed":"");
+  if(kind==="area"){ el.rows=Math.max(2, (c[fld]||"").split("\n").length); }
+  el.value=c[fld]||"";
+  el.dataset.sec=secId; el.dataset.fld=fld;
+  el.oninput=()=>{ curS[secId][fld]=el.value; el.classList.toggle("changed", el.value!==o[fld]); updateDirty(); refreshVb(card,s);
+    if(el.value!==o[fld]) card.classList.add("changed"); else card.classList.remove("changed"); };
+  const wrap=ce("div"); wrap.appendChild(lbl); wrap.appendChild(el);
+  return wrap;
+}
+
+function refreshVb(card, s){
+  const c=curS[s.secId]||{};
+  const vb=card.querySelector(".vbadges"); if(!vb) return;
+  vb.innerHTML = vbadge("C-03标题", s.titleMatch, s.titleMatch===null)
+    + vbadge("C-04覆盖", covOk(c.coverage))
+    + vbadge("C-06判据", verdictOk(c.verdict))
+    + vbadge("C-12关键数", keynumsOk(c.keynums), keynumsNa(c.keynums))
+    + vbadge("DP断链", s.dpBroken.length===0, false)
+    + vbadge("溯源块", s.traceOk, false);
+}
+
+function buildSectionsPayload(){
+  const out=[];
+  S.sections.forEach(s=>{
+    const o=origS[s.secId]||{}, c=curS[s.secId]||{};
+    const changed = (c.body!==o.body||c.trace!==o.trace||c.coverage!==o.coverage||c.verdict!==o.verdict||c.keynums!==o.keynums);
+    out.push({secId:s.secId, body:c.body, trace:c.trace, coverage:c.coverage, verdict:c.verdict,
+              keynums:c.keynums, changed});
+  });
+  return out;
+}
+function buildDiff(){
+  const lines=[];
+  S.sections.forEach(s=>{
+    const o=origS[s.secId]||{}, c=curS[s.secId]||{};
+    ["body","coverage","verdict","keynums","trace"].forEach(f=>{
+      if(c[f]!==o[f]) lines.push({label:"节 "+s.secId+" / "+f, old:o[f], new:c[f]});
+    });
+  });
+  return lines;
+}
+function showDiff(){
+  const diff=buildDiff(); const body=$("#diffBody"); body.innerHTML="";
+  if(!diff.length){ body.innerHTML='<div class="diffrow">无改动</div>'; }
+  diff.forEach(d=>{
+    const row=ce("div"); row.className="diffrow";
+    row.innerHTML='<b>'+esc(d.label)+'</b>\n<span class="old">- '+esc(d.old)+'</span>\n<span class="new">+ '+esc(d.new)+'</span>';
+    body.appendChild(row);
+  });
+  $("#normWarn").classList.toggle("show", ($("#normChk").checked||$("#normChk2").checked));
+}
+
+async function doSave(){
+  const sections=buildSectionsPayload();
+  if(!sections.some(s=>s.changed) && !($("#normChk").checked||$("#normChk2").checked)){
+    toast("没有改动",""); return;
+  }
+  $("#saveModal").classList.remove("show");
+  const payload={ name:S.name, mtime:S.mtime, sections,
+    normalize:$("#normChk").checked||$("#normChk2").checked };
+  const r=await fetch(API+"/api/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const res=await r.json();
+  if(r.status===409){ toast("文件已被外部修改，请重新加载再保存","err"); selectFile(S.name); return; }
+  if(r.status===200 && res.ok){
+    if(res.anchorMatch===false){ toast("⚠ 保存成功但锚定不符，请勿回报此 URL","err"); }
+    else toast("已写入 · 备份："+res.backup.split("/").pop(),"ok");
+    if(res.normalized) toast("已统一规范格式","ok");
+    const c=res.checks||{};
+    if(c.lcheck) toast("本地自检："+(c.lcheck.pass?"PASS":"FAIL")+(c.lcheck.issues&&c.lcheck.issues.length?(" · "+c.lcheck.issues.length+" 项"):""), c.lcheck.pass?"ok":"err");
+    if(c.ccheck) toast("合规校验："+(c.ccheck.passed?"PASS":"FAIL")+"(exit "+(c.ccheck.exit??"-")+")", c.ccheck.passed?"ok":"err");
+    selectFile(S.name);
+  } else {
+    toast("保存失败："+(res.error||r.status),"err");
+  }
+}
+
+async function doValidate(){
+  const r=await fetch(API+"/api/validate?name="+encodeURIComponent(S.name));
+  const res=await r.json(); validResult=res;
+  const body=$("#validBody"); body.innerHTML="";
+  if(res.lcheck){
+    const h=ce("div"); h.className="vrow"; h.style.color="var(--accent2)";
+    h.textContent="【本地自检】"+(res.lcheck.pass?"✓ PASS":"✗ FAIL");
+    body.appendChild(h);
+    (res.lcheck.issues||[]).forEach(it=>{ const v=ce("div"); v.className="vrow err"; v.textContent="• "+it; body.appendChild(v); });
+    if(!(res.lcheck.issues||[]).length){ const v=ce("div"); v.className="vrow ok"; v.textContent="• 全部通过"; body.appendChild(v); }
+  }
+  if(res.ccheck){
+    const h=ce("div"); h.className="vrow"; h.style.color="var(--accent2)";
+    h.textContent="【合规校验 C-stage】"+(res.ccheck.passed?"✓ PASS":"✗ FAIL")+" (exit "+(res.ccheck.exit??"-")+")";
+    body.appendChild(h);
+    (res.ccheck.output||"").split("\n").slice(0,40).forEach(ln=>{ if(!ln.trim())return; const v=ce("div"); v.className="vrow"+(res.ccheck.passed?" ok":" err"); v.textContent=ln; body.appendChild(v); });
+  }
+  $("#validModal").classList.add("show");
+}
+
+// 事件
+$("#saveBtn").onclick=()=>{ showDiff(); $("#saveModal").classList.add("show"); };
+$("#confirmSave").onclick=doSave;
+$("#cancelSave").onclick=()=>$("#saveModal").classList.remove("show");
+$("#validateBtn").onclick=doValidate;
+$("#closeValid").onclick=()=>$("#validModal").classList.remove("show");
+$("#normChk").addEventListener("change",()=>{ $("#normChk2").checked=$("#normChk").checked; });
+$("#normChk2").addEventListener("change",()=>{ $("#normChk").checked=$("#normChk2").checked; });
+document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){ e.preventDefault(); if(!$("#saveBtn").disabled){ showDiff(); $("#saveModal").classList.add("show"); } }
+});
+
+loadFiles();
+$("#refreshBtn").onclick=refreshTabs;
+setInterval(refreshTabs, 20000);
+</script>
+</body>
+</html>

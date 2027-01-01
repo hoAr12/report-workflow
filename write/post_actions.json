@@ -1,0 +1,17 @@
+[
+  {
+    "id": "draft_editor",
+    "trigger": "phase_end_WRITE",
+    "type": "launch_service",
+    "description": "报告撰写整体完成（或首章 DRAFT 落盘后幂等）后，由大脑 C3' 钩子调通用 launcher 调起底稿编辑器，供用户浏览器审阅各章底稿、修正错值、即时校验。四工具统一入口，调起主体/自检/状态/输出契约见 brain/references/cross_skill_contracts.md §七。",
+    "command": "python3 -u {skill_root}/brain/scripts/launch_tool.py --tool draft --case {case_id} --json",
+    "port": 8791,
+    "port_policy": "server_side_probe: 8791 占用则顺延取首个空闲端口；launcher 从启动首行解析实际端口写 STATE.tools.draft_editor.url/port，回报地址须取实际端口，不得写死 8791",
+    "background": false,
+    "idempotent": true,
+    "idempotent_policy": "reuse_if_healthy: 现有实例深自检（health + /api/files + /api/file）通过则复用，单服务器增量模型不每章新起、不打断未保存输入；不健康才重启",
+    "record_to": "tools.draft_editor",
+    "launcher": "{skill_root}/brain/scripts/launch_tool.py",
+    "launcher_output": "JSON（--json）：action/case_id/tool/url/port/pid/health/checked_files/killed_pids/state_written；C3' 读 url 回报、读 health=deep_ok 作调起成功凭证"
+  }
+]

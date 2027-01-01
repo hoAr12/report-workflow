@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>复盘编辑器 · retro-editor</title>
+<style>
+:root{
+  --bg:#f7f8fa; --card:#fff; --fg:#1f2329; --sub:#646a73; --line:#e5e6eb;
+  --accent:#f59e08; --accent-soft:#fff5e3; --blue:#185fa5; --blue-soft:#eaf2fb;
+  --green:#1a7f4b; --green-soft:#e8f7ef; --gray-soft:#f2f3f5;
+  --red:#c0392b; --red-soft:#fdecea; --radius:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg);font-size:14px;line-height:1.6}
+.top{display:flex;align-items:center;gap:12px;padding:14px 22px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.top h1{font-size:17px;font-weight:600}
+.top .meta{color:var(--sub);font-size:12px}
+.top .spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{opacity:.9}
+.btn.sm{padding:4px 10px;font-size:12px}
+.wrap{display:grid;grid-template-columns:minmax(360px,1fr) minmax(420px,1.15fr);gap:16px;padding:16px 22px;max-width:1600px;margin:0 auto}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.panel>h2{font-size:14px;font-weight:600;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.panel>h2 .cnt{color:var(--sub);font-weight:400;font-size:12px}
+.list{max-height:calc(100vh - 150px);overflow-y:auto}
+.filters{display:flex;gap:6px;padding:10px 12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.filters button{font-size:12px;padding:4px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--sub);cursor:pointer}
+.filters button.on{background:var(--accent-soft);border-color:var(--accent);color:#8a5a00;font-weight:600}
+.item{padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+.item:hover{background:#fafbfc}
+.item.active{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.item .box{margin-top:3px;font-size:11px;padding:2px 7px;border-radius:10px;white-space:nowrap;font-weight:600}
+.k-规则{background:var(--blue-soft);color:var(--blue)}
+.k-卡点{background:var(--red-soft);color:var(--red)}
+.k-定制{background:var(--gray-soft);color:var(--sub)}
+.k-机制{background:var(--gray-soft);color:var(--sub)}
+.k-裁决{background:var(--green-soft);color:var(--green)}
+.item .body{flex:1;min-width:0}
+.item .ttl{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .src{color:var(--sub);font-size:11px;margin-top:2px;font-family:ui-monospace,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .dec{margin-top:5px;font-size:11px}
+.tag{padding:1px 7px;border-radius:9px;font-weight:600}
+.d-纳入经验{background:var(--green-soft);color:var(--green)}
+.d-仅本案{background:var(--gray-soft);color:var(--sub)}
+.d-待验证{background:var(--accent-soft);color:#8a5a00}
+.d-不纳入{background:var(--red-soft);color:var(--red)}
+.detail{padding:16px;max-height:calc(100vh - 150px);overflow-y:auto}
+.detail .id{font-family:ui-monospace,Menlo,monospace;color:var(--sub);font-size:12px}
+.detail h3{font-size:15px;margin:6px 0 12px}
+.row{margin-bottom:14px}
+.row label{display:block;font-size:12px;color:var(--sub);margin-bottom:5px;font-weight:600}
+.req{color:var(--red);margin-left:5px;font-size:11px}
+.req.opt{color:var(--sub);font-weight:400}
+.raw{background:var(--gray-soft);padding:10px 12px;border-radius:8px;color:var(--fg);font-size:13px;word-break:break-word}
+textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;color:var(--fg);background:var(--card)}
+textarea:focus,input:focus{outline:none;border-color:var(--accent)}
+textarea{min-height:90px;resize:vertical}
+.decgroup{display:flex;gap:6px;flex-wrap:wrap}
+.decgroup button{border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:16px;cursor:pointer;font-size:12px;color:var(--sub)}
+.decgroup button.on{font-weight:600}
+.decgroup button.on[data-v="纳入经验"]{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.decgroup button.on[data-v="仅本案"]{background:var(--gray-soft);color:var(--fg)}
+.decgroup button.on[data-v="待验证"]{background:var(--accent-soft);border-color:var(--accent);color:#8a5a00}
+.decgroup button.on[data-v="不纳入"]{background:var(--red-soft);border-color:var(--red);color:var(--red)}
+.applies{display:flex;gap:8px;flex-wrap:wrap}
+.applies label{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card);padding:5px 11px;border-radius:16px;font-size:12px;cursor:pointer;color:var(--sub)}
+.applies label.on{background:var(--blue-soft);border-color:var(--blue);color:var(--blue);font-weight:600}
+.applies input{margin:0;cursor:pointer}
+.hint{background:var(--blue-soft);color:var(--blue);padding:9px 12px;border-radius:8px;font-size:12px;margin-bottom:14px}
+.rawbox{background:var(--gray-soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:14px;font-size:12px}
+.rawbox summary{cursor:pointer;color:var(--sub);font-weight:600;user-select:none}
+.rawbox[open] summary{margin-bottom:8px}
+.rawbox .raw{font-size:12px;max-height:220px;overflow:auto}
+.empty{color:var(--sub);padding:40px 16px;text-align:center}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--card);padding:10px 20px;border-radius:8px;font-size:13px;z-index:50;display:none}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);background:#fcfcfd}
+.bar .n{color:var(--sub);font-size:12px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>复盘编辑器</h1>
+  <span class="meta" id="meta">加载中…</span>
+  <span class="spacer"></span>
+  <button class="btn sm" id="btnSave">保存勾选</button>
+  <button class="btn primary sm" id="btnExport">导出经验正文</button>
+</div>
+
+<div class="wrap">
+  <section class="panel">
+    <h2>全量候选项 <span class="cnt" id="cnt">—</span></h2>
+    <div class="filters" id="filters"></div>
+    <div class="list" id="list"><div class="empty">加载中…</div></div>
+    <div class="bar"><span class="n" id="stat"></span></div>
+  </section>
+
+  <section class="panel">
+    <h2>候选项详情与标注</h2>
+    <div class="detail" id="detail"><div class="empty">从左侧选一条开始标注</div></div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let ITEMS=[];
+let CURRENT=null;
+let FILTER='全部';
+const APPLIES=['framework','collect','write','audit'];
+const APPLY_LABEL={framework:'① 框架',collect:'② 搜集',write:'③ 撰写',audit:'④ 审核'};
+
+function $(id){return document.getElementById(id)}
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2200)}
+
+async function load(){
+  const [issues,caseInfo,health]=await Promise.all([
+    fetch('/api/issues').then(r=>r.json()),
+    fetch('/api/case').then(r=>r.json()),
+    fetch('/api/health').then(r=>r.json()),
+  ]);
+  ITEMS=issues.items||[];
+  $('meta').textContent=`${issues.case} · ${caseInfo.phase||'?'} / ${caseInfo.checkpoint||'?'} · 源 ${health.sourceFile?'已就绪':'缺失'}`;
+  renderFilters();renderList();renderStat();
+  if(ITEMS.length){select(ITEMS[0].id)}
+}
+
+function renderFilters(){
+  const kinds=['全部','规则','卡点','裁决','定制','机制'];
+  const decisions=['全部','纳入经验','待验证','仅本案','不纳入'];
+  $('filters').innerHTML='';
+  kinds.forEach(k=>{
+    const b=document.createElement('button');b.textContent=k;
+    if(k==='全部'&&FILTER.startsWith('kind:'))b.classList.toggle('on',FILTER==='kind:全部');
+    b.onclick=()=>{FILTER='kind:'+k;renderFilters();renderList()};
+    if(FILTER==='kind:'+k)b.classList.add('on');
+    $('filters').appendChild(b);
+  });
+  const sp=document.createElement('span');sp.style.cssText='width:1px;background:var(--line);margin:2px 4px';$('filters').appendChild(sp);
+  decisions.forEach(d=>{
+    const b=document.createElement('button');b.textContent=d;
+    b.onclick=()=>{FILTER='dec:'+d;renderFilters();renderList()};
+    if(FILTER==='dec:'+d)b.classList.add('on');
+    $('filters').appendChild(b);
+  });
+}
+
+function visible(){
+  return ITEMS.filter(x=>{
+    if(FILTER.startsWith('kind:')){const k=FILTER.slice(5);return k==='全部'||x.kind===k}
+    if(FILTER.startsWith('dec:')){const d=FILTER.slice(4);return d==='全部'||x.decision===d}
+    return true;
+  });
+}
+
+function renderList(){
+  const list=$('list');list.innerHTML='';
+  $('cnt').textContent=`${ITEMS.length} 条 / 显示 ${visible().length}`;
+  if(!visible().length){list.innerHTML='<div class="empty">该筛选下无条目</div>';return}
+  visible().forEach(it=>{
+    const el=document.createElement('div');el.className='item'+(CURRENT===it.id?' active':'');
+    el.innerHTML=`<div class="body">
+        <div class="ttl">${esc(humanTitle(it))}</div>
+        <div class="dec"><span class="tag d-${it.decision}">${it.decision}</span></div>
+      </div>`;
+    el.onclick=()=>select(it.id);
+    list.appendChild(el);
+  });
+}
+
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+const DIMS=['问题与成因','普适性判断','触发条件与例外','可复用做法与代价'];
+const DIMS_TRIAGE=DIMS.slice(0,2);
+const DIM_HELP={
+  '问题与成因':'发生了什么、为什么会发生？用大白话讲清现象与来龙去脉，不搬机器原文',
+  '普适性判断':'遮住本项目名、城市、竞品名和具体数值后还成立吗？是同类项目通病，还是本案一次性要求？',
+  '触发条件与例外':'什么情况下适用、什么情况下不适用？写清限定条件与例外边界，防止后续项目套错场景',
+  '可复用做法与代价':'以后遇到该怎么处理或判断？不这么做会出什么后果？决定值不值得升为必读约束'
+};
+const NOISE_PATS=[
+  ['内部编号',/(?<![A-Za-z0-9])(?:ISSUE-[A-Za-z]\d*[A-Za-z]?-\d+|DP-[A-Za-z]+\d+(?:-\d+)+|(?:STYLE|CALIBER|[A-Z])-\d{1,4}[A-Za-z]?(?:-\d{1,4}[A-Za-z]?)*|[A-Z]\d[A-Za-z]?-\d+)(?![A-Za-z0-9])/i],
+  ['来源锚点',/#[A-Za-z0-9_.]+|\(L\d+\)|#L\d+/],
+  ['文件/路径',/[A-Za-z0-9_\u4e00-\u9fff-]+(?:_v\d+)?\.(?:md|json|py|html)\b/i],
+  ['英文环节代号',/(?<![A-Za-z])(?:framework|collect|write|audit)(?![A-Za-z])/i],
+  ['占位与档位标记',/\[\*\]|Tier\s*\d|\bP\d\b|\bpass\s*=\s*(?:true|false)\b|\bissues\s*=\s*\[\]/i]
+];
+function plainNoise(s){
+  const out=[];for(const [label,pat] of NOISE_PATS){const m=String(s||'').match(pat);if(m)out.push(label+'「'+m[0]+'」')}
+  return out;
+}
+function humanTitle(it){
+  if(it.customTitle&&it.customTitle.trim())return it.customTitle.trim();
+  return String(it.title||'').replace(/^RETURN_[^\s]+?\s*·\s*/,'').replace(/问题清单$/,'').replace(/^RETURN_框架_v\d+\s*·\s*/,'框架回传：').trim()||it.title;
+}
+function parseDims(s){
+  s=String(s||'').trim();
+  const re=new RegExp('^\\s*('+DIMS.join('|')+')[：:]\\s*(.*)$','gm');
+  const ms=[...s.matchAll(re)];
+  if(!ms.length||s.slice(0,ms[0].index).trim())return null;
+  const out={};
+  for(const mm of ms){
+    const k=mm[1],v=mm[2].trim();
+    if(out[k]||!v)return null;
+    out[k]=v;
+  }
+  return out;
+}
+function composeDims(p){
+  p=p||{};
+  return DIMS.filter(k=>String(p[k]||'').trim()).map(k=>k+'：'+String(p[k]).trim()).join('\n');
+}
+function getDims(it){
+  if(!it._dims)it._dims=parseDims(it.customText)||{};
+  return it._dims;
+}
+function noiseOf(it){
+  const d=parseDims(it.customText);
+  return plainNoise(it.customTitle||humanTitle(it)).concat(DIMS.flatMap(k=>plainNoise(d?d[k]:'')));
+}
+function requiredDims(dec){return dec==='纳入经验'?DIMS:DIMS_TRIAGE}
+function updateReqBadges(){
+  const it=ITEMS.find(x=>x.id===CURRENT);if(!it)return;
+  const req=requiredDims(it.decision);
+  document.querySelectorAll('.req[data-dim]').forEach(el=>{
+    const on=req.includes(el.dataset.dim);
+    el.textContent=on?'必填':'选填';
+    el.className='req'+(on?'':' opt');
+  });
+}
+
+function renderStat(){
+  const c={};ITEMS.forEach(x=>c[x.decision]=(c[x.decision]||0)+1);
+  $('stat').textContent=Object.entries(c).map(([k,v])=>`${k} ${v}`).join(' · ');
+}
+
+function select(id){
+  CURRENT=id;renderList();
+  const it=ITEMS.find(x=>x.id===id);if(!it)return;
+  const p=getDims(it);
+  const d=$('detail');
+  d.innerHTML=`
+    <h3>${esc(humanTitle(it))}</h3>
+    <div class="hint">下面四项是判断「该不该纳入经验」所需的信息维度：标「仅本案 / 待验证」只需前两项即可做处置判断；勾选「纳入经验」则四项必填，因为它会成为后续所有项目的必读约束。请用大白话写，不写标签、代号、编号、英文环节名或文件路径。</div>
+    <div class="row"><label>经验标题（勾选「纳入经验」时填写，用一句大白话概括）</label><input type="text" id="ct" value="${esc(it.customTitle)}" placeholder="例：累计增速必须标注起始年基数并并列其他统计口径" oninput="setField('customTitle',this.value);renderList()"></div>
+    ${DIMS.map(k=>`<div class="row"><label>${k}<span class="req" data-dim="${k}"></span></label><textarea id="p-${k}" data-part="${k}" placeholder="${DIM_HELP[k]}" oninput="setPart('${k}',this.value)">${esc(p[k]||'')}</textarea></div>`).join('')}
+    <div class="row"><label>处置判断</label><div class="decgroup" id="decg">
+      ${['纳入经验','待验证','仅本案','不纳入'].map(v=>`<button data-v="${v}" class="${it.decision===v?'on':''}" onclick="setDecision('${v}')">${v}</button>`).join('')}
+    </div></div>
+    <div class="row"><label>适用环节（供流程按环节过滤，不进人读经验正文；可多选，全不选=通用）</label>
+      <div class="applies" id="applies">
+        ${APPLIES.map(a=>`<label class="${(it.applies||[]).includes(a)?'on':''}"><input type="checkbox" value="${a}" ${(it.applies||[]).includes(a)?'checked':''} onchange="toggleApply('${a}',this.checked)">${APPLY_LABEL[a]}</label>`).join('')}
+      </div>
+    </div>
+    <details class="rawbox"><summary>机器留底（原始记录、来源锚点、分类与建议）——仅供核对，不影响经验正文</summary>
+      <div class="id">${esc(it.id)} · ${esc(it.kind)} · 建议标记 ${esc(it.suggest)}</div>
+      <div class="row" style="margin-top:8px"><label>来源锚点</label><div class="raw" style="font-family:ui-monospace,Menlo,monospace">${esc(it.source)}</div></div>
+      <div class="row"><label>原始记录（只提取，未抽象）</label><div class="raw">${esc(it.raw)}${it.note?`<br><br><span style="color:var(--sub);font-size:12px">备注：${esc(it.note)}</span>`:''}</div></div>
+    </details>
+  `;
+  updateReqBadges();
+}
+
+function setDecision(v){
+  const it=ITEMS.find(x=>x.id===CURRENT);if(!it)return;
+  it.decision=v;
+  document.querySelectorAll('#decg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  updateReqBadges();renderList();renderStat();
+}
+function setField(k,v){const it=ITEMS.find(x=>x.id===CURRENT);if(it)it[k]=v}
+function setPart(k,v){
+  const it=ITEMS.find(x=>x.id===CURRENT);if(!it)return;
+  const p=getDims(it);p[k]=v;it.customText=composeDims(p);
+}
+
+function toggleApply(a,on){
+  const it=ITEMS.find(x=>x.id===CURRENT);if(!it)return;
+  it.applies=it.applies||[];
+  const i=it.applies.indexOf(a);
+  if(on&&i<0)it.applies.push(a);
+  if(!on&&i>=0)it.applies.splice(i,1);
+  const lab=document.querySelector(`#applies label:has(input[value="${a}"])`);
+  if(lab)lab.classList.toggle('on',on);
+}
+
+async function save(){
+  const r=await fetch('/api/selections',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({items:ITEMS.map(x=>({id:x.id,decision:x.decision,applies:x.applies||[],customTitle:x.customTitle,customText:x.customText}))})});
+  const d=await r.json();
+  if(d.ok)toast(`已保存 ${d.saved} 条勾选`);else toast('保存失败：'+(d.error||'未知'));
+}
+
+async function exportLessons(){
+  const picked=ITEMS.filter(x=>x.decision==='纳入经验');
+  const n=picked.length;
+  if(!n){toast('没有勾选为「纳入经验」的条目');return}
+  const badSummary=picked.filter(x=>{const d=parseDims(x.customText);return !d||DIMS.some(k=>!d[k])});
+  if(badSummary.length){toast('以下条目未填齐四维决策信息（问题与成因 / 普适性判断 / 触发条件与例外 / 可复用做法与代价），不能纳入经验：'+badSummary.map(x=>x.id+'（缺 '+DIMS.filter(k=>!(parseDims(x.customText)||{})[k]).join('/')+'）').join('；'));return}
+  const badPlain=picked.filter(x=>noiseOf(x).length);
+  if(badPlain.length){toast('以下条目仍含标签/代号/编码，请改成大白话：'+badPlain.map(x=>x.id+'（'+noiseOf(x).slice(0,2).join('、')+'）').join('；'));return}
+  if(!confirm(`将导出 ${n} 条「纳入经验」到 lessons/ 经验正文。\n经验正文按四个决策维度书写，零标签零代号零编码；供流程过滤的机器索引另存 lessons/.index/，并做同批与历史去重。\n全量候选项仍留在 ISSUES_ALL.md。\n\n确认导出？`))return;
+  await save();
+  const r=await fetch('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({items:ITEMS})});
+  const d=await r.json();
+  if(d.ok){
+    const rep=d.report||{},parts=[`已导出 ${d.exported} 条 → ${d.path}`];
+    const dropped=rep.dropped||[],warnings=rep.warnings||[],cleaned=rep.cleaned||[];
+    if(dropped.length)parts.push(`去重剔除 ${dropped.length} 条：${dropped.map(x=>x.id+'（'+x.reason+'）').join('、')}`);
+    if(warnings.length)parts.push(`截断修复 ${warnings.length} 条`);
+    if(cleaned.length)parts.push(`降噪 ${cleaned.length} 条`);
+    toast(parts.join('｜'));
+  }else toast('导出失败：'+(d.error||'未知'));
+}
+
+$('btnSave').onclick=save;
+$('btnExport').onclick=exportLessons;
+load();
+</script>
+</body>
+</html>
