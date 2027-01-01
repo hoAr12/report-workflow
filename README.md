@@ -29,16 +29,14 @@ report-workflow-skills-dist/
 
 ## 三、换机安装
 
-假设克隆到 `~/report-workflow-skills-dist`，安装到用户级 skills 目录：
+`git clone` 后的目录名等于 GitHub 仓库名，用变量承接，避免写死路径：
 
 ```bash
+REPO="你的仓库名"          # 改成 GitHub 上实际的仓库名（引号内，不要用尖括号）
+DIST="$HOME/$REPO"
 mkdir -p ~/.workbuddy/skills
-cp -R ~/report-workflow-skills-dist/brain \
-      ~/report-workflow-skills-dist/framework \
-      ~/report-workflow-skills-dist/collect \
-      ~/report-workflow-skills-dist/write \
-      ~/report-workflow-skills-dist/audit \
-      ~/report-workflow-skills-dist/_shared \
+cp -R "$DIST/brain" "$DIST/framework" "$DIST/collect" \
+      "$DIST/write" "$DIST/audit" "$DIST/_shared" \
       ~/.workbuddy/skills/
 python3 ~/.workbuddy/skills/brain/scripts/check_skill_ready.py --skill-root ~/.workbuddy/skills
 ```
@@ -49,6 +47,13 @@ python3 ~/.workbuddy/skills/brain/scripts/check_skill_ready.py --skill-root ~/.w
 2. 五个目录 + `_shared` 必须**平级**放在同一层，该层即 `SKILL_ROOT`。
 3. 放完后**新开一个任务窗口**才生效。
 4. `check_skill_ready` 应输出「全部就绪」（硬标准：目录 + SKILL.md + 非空 scripts/ + 非空 references/）。
+5. **macOS 不预装 `python3`**：先跑 `python3 --version` 确认；报「需要安装开发者工具」时执行 `xcode-select --install`，或安装 Python.org 版本。全部脚本只用标准库，无需 pip 装包。
+6. **`cp -R` 到已存在的同名目录是「合并」不是「替换」**（macOS 实测：旧文件会残留）。若目标里已有旧版同名 skill 目录，先移走，或改用逐目录覆盖：
+   ```bash
+   for d in brain framework collect write audit _shared; do
+     rsync -a --delete "$DIST/$d/" "$HOME/.workbuddy/skills/$d/"
+   done
+   ```
 
 领域规则源路径 = `{RULES_ROOT}`，默认 `{SKILL_ROOT}/_shared/`，本仓库已内置，换机无需额外配置。
 若要把规则源放到别处，在首次加载时把实际路径写入 `STATE.json.rules_root`。
